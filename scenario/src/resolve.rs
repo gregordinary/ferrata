@@ -12,12 +12,6 @@ use crate::format::{Action, Answer, Outcome, Repository, Scenario, Step, printed
 /// What a scenario's answer names as having given it, for ferrata.
 pub const BANNER: &str = "ferrata";
 
-/// What in `scenario` ferrata does not act on yet, if anything: a scenario
-/// that holds it may be answered otherwise than apk answers it.
-pub fn unsupported(_scenario: &Scenario) -> Option<&'static str> {
-    None
-}
-
 /// The records of each of `scenario`'s repositories, in order, as ferrata
 /// reads them from the index apk is given: up to the first record that does
 /// not read, since apk stops reading an index at its first format error and

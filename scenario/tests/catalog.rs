@@ -4,9 +4,9 @@
 //! its rule, holds records ferrata reads, its installed records among them,
 //! and carries an answer from the apk release the dialect was measured
 //! against; that ferrata answers every scenario as apk did, a scenario it
-//! cannot answer counting as one it answers otherwise, but for those holding
-//! what ferrata does not act on yet and the known differences the
-//! `resolve` module documents ([`known_differences`]); and that every answer ferrata gives explains itself, as
+//! cannot answer counting as one it answers otherwise, but for the known
+//! differences the `resolve` module documents ([`known_differences`]); and
+//! that every answer ferrata gives explains itself, as
 //! [`properties::explained`] checks. With
 //! `FERRATA_APK_STATIC` naming an `apk.static`, `apk_still_answers_so` asks
 //! it again and fails on any answer that has changed.
@@ -179,33 +179,33 @@ fn ferrata_answers_as_apk_does() {
     let mut pending = Vec::new();
     for (path, scenario) in &catalog {
         let listed = is_known(&known, path);
-        let reason = resolve::unsupported(scenario).or(listed.then_some("a known difference"));
         let apk = scenario.answer.as_ref().unwrap();
         // A scenario ferrata cannot answer is answered otherwise than apk
         // answers it.
         let ours = resolve::answer(scenario);
-        match (ours, reason) {
-            (Ok(ours), _) if agree(apk, &ours) && listed => wrong.push(format!(
+        match (ours, listed) {
+            (Ok(ours), true) if agree(apk, &ours) => wrong.push(format!(
                 "{}: answered as apk does, and listed as a known difference",
                 path.display()
             )),
-            (Ok(ours), _) if agree(apk, &ours) => compared += 1,
-            (Ok(_), Some(reason)) => pending.push(format!("{} ({reason})", path.display())),
-            (Err(error), Some(reason)) => pending.push(format!(
-                "{} ({reason}; not answered: {error})",
-                path.display()
-            )),
-            (Ok(ours), None) => wrong.push(format!(
+            (Ok(ours), false) if agree(apk, &ours) => compared += 1,
+            (Ok(_), true) => pending.push(path.display().to_string()),
+            (Err(error), true) => {
+                pending.push(format!("{} (not answered: {error})", path.display()));
+            }
+            (Ok(ours), false) => wrong.push(format!(
                 "{}:\n  apk:     {}\n  ferrata: {}",
                 path.display(),
                 apk.lines().replace('\n', " ").trim_end(),
                 ours.lines().replace('\n', " ").trim_end()
             )),
-            (Err(error), None) => wrong.push(format!("{}: not answered: {error}", path.display())),
+            (Err(error), false) => {
+                wrong.push(format!("{}: not answered: {error}", path.display()));
+            }
         }
     }
     eprintln!(
-        "{compared} of {} scenarios answered as apk answers them; {} differ as known, or hold what ferrata does not act on yet:\n  {}",
+        "{compared} of {} scenarios answered as apk answers them; {} differ as known:\n  {}",
         catalog.len(),
         pending.len(),
         pending.join("\n  ")
