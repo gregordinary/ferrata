@@ -3,8 +3,9 @@ Reduced from Alpine v3.24 (`main` and `community`, 2026-11-11), asked for
 `lua-lapis-eswidget`, which needs `lua5.1`, `lua5.1-lapis` and `lua5.2`.
 `lua-date`, under `lua5.1-lapis`, needs `lua`, which `lua5.1` and `lua5.2`
 both provide at no version, and both are installed. apk installs
-`lua-date` right after `lua5.1`, the provider of `lua` it installed first,
-and `lua5.2` after `lua5.1-lapis`. Observed; the rule is not yet known.
+`lua-date` right after `lua5.1`, the provider of `lua` its walk has placed
+already, and `lua5.2` after `lua5.1-lapis`
+(`install-order/a-provider-placed-already-is-followed`).
 
 [repository]
 P:lua5.1

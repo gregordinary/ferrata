@@ -102,6 +102,17 @@ and in what way.
   over Alpine v3.24, 2,000 layered pairs and 2,000 whose root is
   installed from v3.23; and over 15,000 generated repositories and
   requests.
+- Where several packages installed answer one dependency, the install
+  order follows one the walk has already placed or is walking, and so has
+  nothing more to walk there, where it followed the one apk installed
+  first. Over Alpine v3.24, every name alone now comes in apk-tools
+  3.0.10's exact sequence, where `lua-lapis-eswidget` came in another
+  order; over Alpine v3.23, 27,575 names of 27,577 alone come in that
+  sequence, where 27,574 did. No other answer measured changes: over
+  Alpine v3.24, 2,000 layered pairs, 2,000 whose root is installed from
+  v3.23, and 2,000 such pairs whose request also upgrades the first name.
+  Of 15,000 generated repositories and requests, 267 are answered
+  otherwise than apk-tools 3.0.10 answers them, where 276 were.
 
 ### Fixed
 

@@ -1,0 +1,37 @@
+[statement]
+Where several packages installed answer one dependency, the walk follows
+one it is walking, and has nothing to walk there: `l1` needs `lp`, and
+`ld`, under `lp`, needs `lua`, which `l1` and `l2` provide. apk places
+`ld` and `lp` before `l1`, and `l2` after it.
+
+[repository]
+P:l1
+V:1
+p:lua
+D:lp
+
+P:l2
+V:1
+p:lua
+
+P:ld
+V:1
+D:lua
+
+P:e
+V:1
+D:l1 l2
+
+P:lp
+V:1
+D:ld
+
+[request]
+e
+
+[answer apk-tools 3.0.10-r1]
+install ld 1
+install lp 1
+install l1 1
+install l2 1
+install e 1

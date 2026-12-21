@@ -10,7 +10,9 @@
 //! - **Where an entry leads.** An entry leads to a package of the set that
 //!   is a candidate for its name at a version it admits; a `!` entry, to one
 //!   carrying or providing its name at any version. Where several do, the
-//!   walk follows the one given first.
+//!   walk follows the first it has reached, placed or being walked, which
+//!   leaves it nothing to walk there, and where it has reached none, the
+//!   one given first.
 //! - **Triggers.** Placing a package reaches, through each name it carries
 //!   and provides in turn, each package of the repositories whose
 //!   `install_if` condition that name answers an entry of, or names in a
@@ -250,7 +252,16 @@ impl Walk<'_, '_, '_> {
     /// The package of the set `entry` leads the walk to, if any.
     fn leads_to(&self, entry: &Dependency) -> Option<PackageId> {
         let name = self.universe.id(entry.name())?;
-        leads(self.universe, name, entry).next()
+        let admitting = (!entry.is_conflict()).then_some(entry);
+        self.reached_candidates
+            .get(name.index())
+            .and_then(|reached| {
+                reached.iter().find(|&&(package, version)| {
+                    self.universe.admits(admitting, name, package, version)
+                })
+            })
+            .map(|&(package, _)| package)
+            .or_else(|| leads(self.universe, name, entry).next())
     }
 
     /// Places `root` after what its dependency entries lead to, then the

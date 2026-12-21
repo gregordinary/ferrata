@@ -604,7 +604,13 @@
 //!   `install-order/a-record-s-names-are-read-in-the-order-its-fields-stand`,
 //!   `install-order/names-of-a-later-repository-are-read-later`).
 //! - **Several providers.** Where several packages installed answer one
-//!   dependency, the walk follows the one apk installed first: one
+//!   dependency, the walk follows one it has reached, placed or being
+//!   walked, and has nothing to walk there
+//!   (`install-order/a-provider-placed-already-is-followed`,
+//!   `install-order/a-provider-being-walked-is-followed`,
+//!   `install-order/of-three-providers-the-one-placed-already-is-followed`,
+//!   `install-order/a-provider-placed-already-is-followed-from-a-triggered-package`).
+//!   Where it has reached none, it follows the one apk installed first: one
 //!   requested, the first by name
 //!   (`install-order/two-requested-providers-the-first-by-name`), the one
 //!   chosen for the name (`install-order/a-requested-provider-is-followed`),
@@ -717,11 +723,8 @@
 //!   (`reduced/plasma-mobile-meta-takes-kwallet-alone`,
 //!   `reduced/akonadi-calendar-takes-gnome-keyring-beside-kwallet`,
 //!   `reduced/plasma-mobile-meta-over-postmarketos-takes-kwallet-alone`);
-//!   a carried name taken where a provider would answer a later requirement
-//!   too (`reduced/postmarketos-base-ui-gnome-is-refused-over-polkit`); and,
-//!   in order only, a package needing a name two installed providers answer,
-//!   installed after the one apk installed first
-//!   (`reduced/lua-lapis-eswidget-installs-lua-date-after-lua5-1`).
+//!   and a carried name taken where a provider would answer a later
+//!   requirement too (`reduced/postmarketos-base-ui-gnome-is-refused-over-polkit`).
 
 use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, BTreeSet};
