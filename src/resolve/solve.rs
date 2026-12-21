@@ -490,6 +490,12 @@ struct Solve<'u, 'a: 'r, 'r> {
     /// admits, by package, then by the dependency's place; empty for a
     /// package none of whose dependencies has been asked about.
     stranding: Vec<Vec<Stranding>>,
+    /// How many packages each dependency admits that are not ruled out
+    /// ([`Solve::admitted_left`]), by package, then by the dependency's
+    /// place, with how many packages had been ruled out when it was
+    /// counted; empty for a package none of whose dependencies has been
+    /// counted.
+    admitted_counts: Vec<Vec<Option<(usize, usize)>>>,
     /// How far [`Solve::forbids_every_choosable`] has looked among the
     /// providers of the name each `!` entry names, by package, then by the
     /// entry's place among its conflicts; empty for a package none of whose
@@ -573,6 +579,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             certain_for: Vec::new(),
             ruled: Vec::new(),
             stranding: vec![Vec::new(); universe.package_count()],
+            admitted_counts: vec![Vec::new(); universe.package_count()],
             leaving: vec![Vec::new(); universe.package_count()],
             rulings: Vec::new(),
             passed: Vec::new(),
@@ -782,6 +789,56 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             *state = now;
         }
         now
+    }
+
+    /// How many packages `entry`, on `name`, the dependency at `at` of
+    /// `dependent`, admits that are not ruled out. It counts them once, and
+    /// after that counts down those ruled out since it last answered, which
+    /// [`Solve::rulings`] holds in the order ruled out, so that asked again
+    /// and again it costs the name's providers once, and each package ruled
+    /// out once. Whether one is left at all, which [`Solve::propagate`] asks
+    /// for every dependent of each package it rules out, is
+    /// [`Solve::standing`]'s, whose place among the providers costs nothing
+    /// for the packages ruled out elsewhere; this count is for
+    /// [`Solve::faulty`], which counts off the candidates it passes over.
+    fn admitted_left(
+        &mut self,
+        dependent: PackageId,
+        at: usize,
+        name: NameId,
+        entry: &Dependency,
+    ) -> usize {
+        let universe = self.universe;
+        let known = self
+            .admitted_counts
+            .get(dependent.index())
+            .and_then(|row| row.get(at))
+            .copied()
+            .flatten();
+        let count = match known {
+            None => universe
+                .admitted(name, Some(entry))
+                .filter(|&(other, _)| self.fate(other) != Fate::RuledOut)
+                .count(),
+            Some((count, seen)) => {
+                let since = self.rulings.get(seen..).unwrap_or_default();
+                let gone = since
+                    .iter()
+                    .filter(|&&(other, _)| universe.answers(other, name, Some(entry)))
+                    .count();
+                count.saturating_sub(gone)
+            }
+        };
+        let ruled = self.rulings.len();
+        if let Some(row) = self.admitted_counts.get_mut(dependent.index()) {
+            if row.is_empty() {
+                row.resize(universe.package(dependent).depends.len(), None);
+            }
+            if let Some(slot) = row.get_mut(at) {
+                *slot = Some((count, ruled));
+            }
+        }
+        count
     }
 
     fn run(&mut self, world: &'r Request, request: &Request) -> Result<(), Refusal> {
@@ -1800,11 +1857,13 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     /// (`refusals/a-candidate-passed-over-for-a-name-is-passed-over-for-that-name-alone`).
     ///
     /// Where none is passed over at first, as with almost every decision,
-    /// it costs what [`Solve::unmeetable`] does. Where one is, each
-    /// dependency of a candidate left counts the packages it admits that
-    /// are left, and each candidate passed over after counts down only the
-    /// dependencies admitting it, so the rest costs the packages the
-    /// candidates' dependencies admit, once.
+    /// it costs what [`Solve::unmeetable`] and [`Solve::forbids_required`]
+    /// do. Where one is, each dependency of a candidate left takes the
+    /// packages it admits that are not ruled out ([`Solve::admitted_left`])
+    /// and counts off those passed over; one admitting more of them than
+    /// `name` has candidates is never left without one, and is not followed.
+    /// Each candidate passed over after counts down only the dependencies
+    /// admitting it.
     fn faulty(
         &mut self,
         name: NameId,
@@ -1832,9 +1891,10 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
         if passed.is_empty() {
             return passed;
         }
-        // For each dependency of each candidate left, by the candidate and
-        // the dependency's place, how many packages it admits are left; and
-        // for each name, the dependencies naming it.
+        // For each dependency of each candidate left that could come to
+        // admit only candidates passed over, by the candidate and the
+        // dependency's place, how many packages it admits are left; and for
+        // each name, the dependencies naming it.
         let mut left: BTreeMap<(PackageId, usize), usize> = BTreeMap::new();
         let mut naming: BTreeMap<NameId, Vec<(PackageId, usize)>> = BTreeMap::new();
         for &(candidate, _) in candidates {
@@ -1842,13 +1902,15 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
                 continue;
             }
             for (at, &(needed, entry)) in universe.package(candidate).depends.iter().enumerate() {
-                let count = universe
-                    .admitted(needed, Some(entry))
-                    .filter(|&(other, _)| {
-                        self.fate(other) != Fate::RuledOut && !passed.contains(&other)
-                    })
+                let admitted = self.admitted_left(candidate, at, needed, entry);
+                if admitted > candidates.len() {
+                    continue;
+                }
+                let gone = passed
+                    .iter()
+                    .filter(|&&other| universe.answers(other, needed, Some(entry)))
                     .count();
-                left.insert((candidate, at), count);
+                left.insert((candidate, at), admitted.saturating_sub(gone));
                 naming.entry(needed).or_default().push((candidate, at));
             }
         }
