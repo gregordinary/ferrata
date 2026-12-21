@@ -16,7 +16,10 @@ and 20,000 to 24,999, how many apk-tools answers otherwise; of 1,000,000,
 seeds 0 to 999,999, how many answers the change moves, and how many of
 those to apk's answer or away from it.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-21
+
+Following apk-tools 3.0 (`Dialect::V3_0`), measured against apk-tools
+3.0.13, which Alpine v3.23, v3.24, v3.25 and edge ship.
 
 ### Changed
 
@@ -202,16 +205,16 @@ those to apk's answer or away from it.
 - A name the request or the world names takes its preliminary choice only
   where apk would choose it, so one provided only at no version without a
   priority is refused, as apk refuses it, though its one provider is the
-  choice.
-
+  choice. It was measured with the second entry, whose measurements
+  count both: no answer over Alpine measured changes.
 - The preliminary choices, the choices apk makes for names it has yet to
   decide so that they steer the decisions it makes first, are held to a
   budget of work quadratic in the records. Where they spend it before
   they settle, none steers, as where they do not settle; apk still follows
   them there, and the `resolve` module's documentation lists the
   difference. Crafted records could drive the choices to time growing as
-  the cube of the records or faster, about a minute for one index of
-  4,802 records; with the budget, under half a second. No request
+  the cube of the records or faster, 24 seconds for one index of 4,802
+  records; with the budget, a fifth of a second. No request
   measured comes within a tenth of the budget, and no answer changes:
   over Alpine v3.24 and v3.23, every name alone; over Alpine v3.24, 2,000
   layered pairs, 2,000 whose root is installed from v3.23, 2,000 such
@@ -325,6 +328,21 @@ those to apk's answer or away from it.
   rather than listing them: one index of 800 records and 1,280,800 entries
   took 12.2 GB, and takes 0.3 GB. Every answer is the same as before.
 
+### Agreement with apk
+
+Measured against apk.static 3.0.13 over Alpine v3.25 (`main` and `community`):
+
+- Every name requested alone: 28,639 of 28,639 in apk's exact sequence.
+- 2,000 layered pairs, a name installed into an empty root and another
+  requested over it: 2,000 as apk answers them.
+- 2,000 layered pairs whose root is installed from Alpine v3.24: 2,000 as
+  apk answers them. 2,000 such pairs whose request also upgrades the first
+  name: 2,000 as apk answers them.
+- 15,000 generated repositories and requests: 223 answered otherwise, 1.5%.
+
+The documentation of the `resolve` module lists the 33 cases known to differ
+from apk.
+
 ## [0.1.0] - 2026-11-13
 
 The first release, following apk-tools 3.0 (`Dialect::V3_0`), measured
@@ -366,4 +384,5 @@ Measured against apk.static 3.0.9 over Alpine v3.24 (`main` and `community`):
 The documentation of the `resolve` module lists the 28 cases known to differ
 from apk.
 
+[0.2.0]: https://github.com/gregordinary/ferrata/releases/tag/v0.2.0
 [0.1.0]: https://github.com/gregordinary/ferrata/releases/tag/v0.1.0
