@@ -26,7 +26,7 @@ D:a
 [request]
 top
 
-[answer apk-tools 3.0.9-r0]
+[answer apk-tools 3.0.10-r1]
 install a 1
 install b 2
 install top 1

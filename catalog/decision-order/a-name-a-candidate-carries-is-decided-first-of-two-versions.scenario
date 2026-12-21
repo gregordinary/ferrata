@@ -21,6 +21,6 @@ p:blas
 [request]
 app
 
-[answer apk-tools 3.0.9-r0]
+[answer apk-tools 3.0.10-r1]
 install openblas 0.4
 install app 1

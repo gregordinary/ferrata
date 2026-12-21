@@ -28,8 +28,8 @@ D:a
 [request]
 top
 
-[answer apk-tools 3.0.9-r0]
-| ERROR: unable to select packages:
-|   missing (no such package):
-|     required by: a-3[missing]
-refused
+[answer apk-tools 3.0.10-r1]
+install z 1
+install a 1
+install b 2
+install top 1

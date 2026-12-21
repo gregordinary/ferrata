@@ -13,7 +13,7 @@ V:1.0-r0
 [request]
 app
 
-[answer apk-tools 3.0.9-r0]
+[answer apk-tools 3.0.10-r1]
 | ERROR: unable to select packages:
 |    (no such package):
 |     required by: app-1.0-r0[]

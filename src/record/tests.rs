@@ -153,9 +153,12 @@ fn a_name_stated_twice_answers_at_its_first_mention() {
     let twice = record("P:p\nV:1\np:x=1 x=2");
     assert!(answers(&twice, "x=1"));
     assert!(!answers(&twice, "x=2"));
+    // Read again with apk.static 3.0.10, which answers `x<2` otherwise
+    // than 3.0.9: no version is ordered against none.
     let bare_first = record("P:p\nV:1\np:x x=2");
     assert!(answers(&bare_first, "x"));
-    assert!(answers(&bare_first, "x<2"));
+    assert!(answers(&bare_first, "x<>=2"));
+    assert!(!answers(&bare_first, "x<2"));
     assert!(!answers(&bare_first, "x>=2"));
 }
 

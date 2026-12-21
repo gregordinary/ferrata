@@ -243,7 +243,7 @@ impl Record {
     /// A package carrying the name answers at its own version, and one
     /// providing it at the version it provides it at; a name provided at no
     /// version answers an entry that states nothing but the name, or whose
-    /// operator admits an earlier version
+    /// operator admits every ordering
     /// ([`Dependency::admits_no_version`]). A name the package states more
     /// than once, as its own and as provided or provided twice, answers as
     /// its first mention does. An entry naming an identity (`name><Q1…`) is
@@ -267,7 +267,7 @@ impl Record {
     /// assert!(answers("so:libz.so.1>=1.2")?);
     /// assert!(!answers("so:libz.so.1>=2")?);
     /// assert!(answers("libz")?);
-    /// assert!(answers("libz<1")?);
+    /// assert!(!answers("libz<1")?);
     /// assert!(!answers("libz>=1")?);
     /// assert!(answers("!zlib")?);
     /// assert!(answers("zlib><Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=")?);
@@ -308,7 +308,7 @@ impl Record {
     /// [`Record::answers`] and the resolver share. An entry naming an
     /// identity admits the package carrying the name with that identity;
     /// any other admits a candidate at a version its constraint admits, and
-    /// one at no version where it admits an earlier version. No entry, as a
+    /// one at no version where it admits every ordering. No entry, as a
     /// requirement every candidate for another name shares has none, admits
     /// every candidate.
     pub(crate) fn admitted(
@@ -431,8 +431,8 @@ impl fmt::Display for Flaw {
 ///
 /// A name provided at a version answers a dependency on it as a package of
 /// that name and version would; one provided at no version answers a
-/// dependency that states no version, or whose operator admits an earlier
-/// version ([`Dependency::admits_no_version`]).
+/// dependency that states no version, or whose operator admits every
+/// ordering ([`Dependency::admits_no_version`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Provide {
     name: Name,

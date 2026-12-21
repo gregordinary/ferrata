@@ -1,0 +1,23 @@
+[statement]
+A dependency whose operator admits earlier versions is not met by a
+provider at no version, as the request's entry is not: `app` needs `v<3`,
+`a` provides `v` at no version with a priority, and apk refuses.
+
+[repository]
+P:app
+V:1
+D:v<3
+
+P:a
+V:1
+k:10
+p:v
+
+[request]
+app
+
+[answer apk-tools 3.0.10-r1]
+| ERROR: unable to select packages:
+|   a-1:
+|     breaks: app-1[v<3]
+refused

@@ -27,9 +27,7 @@ V:2
 [request]
 a
 
-[answer apk-tools 3.0.9-r0]
-| ERROR: unable to select packages:
-|   c-3:
-|     breaks: f-3[!w]
-|     satisfies: a-3[w]
-refused
+[answer apk-tools 3.0.10-r1]
+install f 2
+install c 3
+install a 3

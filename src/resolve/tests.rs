@@ -193,8 +193,8 @@ fn a_conflict_with_an_installed_package_is_forbidden() {
 
 #[test]
 fn a_requirement_says_which_records_answer_it() {
-    // `zlib` provides `lib` at no version, which answers `lib<2` and not
-    // `lib>=2`; `lib2` provides it at 2; `lib` 1 carries it at 1.
+    // `zlib` provides `lib` at no version, which answers neither `lib<2`
+    // nor `lib>=2`; `lib2` provides it at 2; `lib` 1 carries it at 1.
     let offered = records(
         "P:app\nV:1\nD:lib>=2\n\nP:lib\nV:1\n\nP:zlib\nV:1\np:lib\n\n\
          P:lib2\nV:1\np:lib=2\n\nP:old\nV:1\nD:lib<2",
@@ -213,7 +213,7 @@ fn a_requirement_says_which_records_answer_it() {
     assert_eq!(answering(requirement), ["lib2"]);
     let resolver = Resolver::new(Dialect::V3_0).repository(&offered[2..]);
     let refusal = resolver.resolve(&request(&["old"])).unwrap_err();
-    assert_eq!(answering(refusal.requirement()), ["lib", "zlib"]);
+    assert_eq!(answering(refusal.requirement()), ["lib"]);
     // A `!` entry is answered by what it forbids.
     let forbidding = records("P:base\nV:1\n\nP:docs\nV:1\n\nP:extra\nV:1\ni:base\nD:!docs");
     let resolver = Resolver::new(Dialect::V3_0).repository(&forbidding);

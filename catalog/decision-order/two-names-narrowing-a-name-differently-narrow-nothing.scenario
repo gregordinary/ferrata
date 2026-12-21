@@ -21,7 +21,7 @@ w
 u
 d
 
-[answer apk-tools 3.0.9-r0]
+[answer apk-tools 3.0.10-r1]
 | ERROR: unable to select packages:
 |   d-3:
 |     conflicts: d-2

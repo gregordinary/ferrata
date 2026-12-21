@@ -68,12 +68,15 @@ cargo run --release -p ferrata-scenario -- fetch work
 ```
 
 fetches both into `work/`, checks each against its pin, and fetches the
-pinned release's `main` and `community` indexes as their mirror serves
-them, signed; apk.static verifies each with the keys as it loads it. Other
-repositories are named by URL, in the order a root is configured with them,
-with `--key` for a repository signed by other keys and `--arch` for another
-architecture. `--release-apk` also fetches the apk.static the repositories
-offer, where it is not the pinned one, and has the pinned one verify it. A
+`main` and `community` indexes of the release a sweep resolves over by
+default (`RELEASE` in the same file) as their mirror serves them, signed;
+apk.static verifies each with the keys as it loads it. That release is the
+pinned apk's own once it has a `community` repository, and the newest
+stable one before then. Other repositories are named by URL, in the order a
+root is configured with them, with `--key` for a repository signed by other
+keys and `--arch` for another architecture. `--release-apk` also fetches
+the apk.static the repositories offer, where it is a later version than the
+pinned one, and has the pinned one verify it. A
 directory is reused as it is, and its pinned apk.static runs only once its
 digest is the one the pinned package fixes, pinned beside it.
 
@@ -117,19 +120,19 @@ FERRATA_SWEEP=work cargo test --release -p ferrata-scenario --test sweep -- --no
 ```
 
 The drift workflow (`.github/workflows/drift.yml`) runs weekly, never on a
-pull request. Where the pinned release has come to offer another
-apk.static, it asks that apk the catalog's scenarios again and regenerates
-their answers, sweeps the release with both apks in eight shards, and
-reports which answers changed: the measurement a release of ferrata that
-follows the new apk starts from. The release's mirror drops a pinned
-package once it offers another build of it. The workflow keeps the pinned
-keys in a cache, keyed by their digest, and `fetch` takes a package already
-in the directory where its digest is the pin's. apk-tools is GPL-2.0-only,
-and a fork's pull request can restore the default branch's caches, so the
-pinned apk-tools-static is never cached: once the mirror drops it, the run
-fails at fetching, its summary saying the pin must move, and the two apks
-are compared from a fetched directory that still holds the pinned package,
-with `sweep --apk` and `compare`.
+pull request. Where the release it sweeps has come to offer a later
+apk.static than the pinned one, it asks that apk the catalog's scenarios
+again and regenerates their answers, sweeps the release with both apks in
+eight shards, and reports which answers changed: the measurement a release
+of ferrata that follows the new apk starts from. The pinned apk's release
+drops it from its mirror once it offers another build of it. The workflow
+keeps the pinned keys in a cache, keyed by their digest, and `fetch` takes a
+package already in the directory where its digest is the pin's. apk-tools
+is GPL-2.0-only, and a fork's pull request can restore the default
+branch's caches, so the pinned apk-tools-static is never cached: once the
+mirror drops it, the run fails at fetching, its summary saying the pin must
+move, and the two apks are compared from a fetched directory that still
+holds the pinned package, with `sweep --apk` and `compare`.
 
 Real indexes are not vendored. With `FERRATA_INDEXES` naming a directory of
 `APKINDEX` files, taken out of their archives, `tests/indexes.rs` reads every

@@ -20,6 +20,6 @@ a
 [request]
 foo
 
-[answer apk-tools 3.0.9-r0]
+[answer apk-tools 3.0.10-r1]
 downgrade a 2.0-r0 1.0-r0
 install foo 1.0-r0

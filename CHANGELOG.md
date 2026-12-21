@@ -16,6 +16,15 @@ and in what way.
 
 ### Changed
 
+- **Breaking.** `Dialect::V3_0` follows apk-tools 3.0.10, which Alpine
+  v3.25 ships, in place of 3.0.9: `Dialect::measured_against` names 3.0.10,
+  and a release shipping 3.0.9 is answered by 3.0.10's rules, its
+  `Selection::is_measured` false. A name provided at no version answers an
+  entry stating no version, or one whose operator admits every ordering,
+  and no other: not one admitting earlier versions, in a dependency, a
+  request, a condition or a `!` entry. `Dependency::admits_no_version` and
+  `Record::answers` say so, as every resolution does.
+
 - The preliminary choices, the choices apk makes for names it has yet to
   decide so that they steer the decisions it makes first, are held to a
   budget of work quadratic in the records. Where they spend it before

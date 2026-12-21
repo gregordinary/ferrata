@@ -10,7 +10,7 @@ V:1
 [request]
 a><Q1BBBBBBBBBBBBBBBBBBBBBBBBBBB=
 
-[answer apk-tools 3.0.9-r0]
+[answer apk-tools 3.0.10-r1]
 | ERROR: unable to select packages:
 |   a-1:
 |     breaks: world[a><Q1BBBBBBBBBBBBBBBBBBBBBBBBBBB=]

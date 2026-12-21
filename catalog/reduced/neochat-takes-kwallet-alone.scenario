@@ -38,7 +38,7 @@ p:so:libqt6keychain.so.1=0.15.0
 [request]
 neochat
 
-[answer apk-tools 3.0.9-r0]
+[answer apk-tools 3.0.10-r1]
 install kwallet 6.26.0-r0
 install kaccounts-integration 26.04.2-r0
 install purpose 6.26.0-r0

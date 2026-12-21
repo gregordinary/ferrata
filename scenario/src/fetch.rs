@@ -26,7 +26,7 @@
 //!   a package there whose SHA-256 is its pin's is used rather than fetched
 //!   again, so a directory or a cache that keeps it outlives the mirror's
 //!   copy, and one with another digest is refused;
-//! - `release/apk.static`, where asked for and where it differs from the
+//! - `release/apk.static`, where asked for and where it is newer than the
 //!   pinned one, the apk.static the repositories offer, and nothing in
 //!   `release/` otherwise: a fetch removes what an earlier one left there.
 //!
@@ -95,26 +95,26 @@ impl Pin {
 }
 
 /// apk.static: the release of apk-tools [`Dialect::V3_0`] was measured
-/// against, as Alpine v3.24 ships it.
+/// against, as Alpine v3.25 ships it.
 ///
-/// A stable release drops a package from its mirror when it moves to a newer
-/// build, so this pin stops fetching once v3.24 moves past it; a copy kept
+/// A release drops a package from its mirror when it moves to a newer
+/// build, so this pin stops fetching once v3.25 moves past it; a copy kept
 /// in a fetched directory's `packages/` still serves (see [`fetch_pinned`]).
 /// The pin moves when the newer apk has been measured, with the dialect.
 pub const APK_STATIC: Pin = Pin {
-    release: "v3.24",
+    release: "v3.25",
     repository: "main",
     architecture: "x86_64",
     name: "apk-tools-static",
-    version: "3.0.9-r0",
-    sha256: "0a1a0682375f66a83b7b903f6e4638ccfe312547d50d336b5f2be9fc391281be",
+    version: "3.0.10-r1",
+    sha256: "150e65d0105dece40576f67e03d231b885cd21abeee901d71c2f1e3bc614856e",
 };
 
 /// The SHA-256 of `sbin/apk.static` in the [`APK_STATIC`] package, which
 /// the package fixes: what a fetched directory's `apk.static` is checked
 /// against before it runs ([`Layout::apk`]).
 pub const APK_STATIC_BINARY: &str =
-    "9de54b4e3ea869a999842e716c9342e1b359566b161879d5002b715ed1c3a2f3";
+    "23cb0b2ab307b2c94d933f107e42f5bdce9b17d87d71cb3f795d8bc1e7d7859d";
 
 /// The keys Alpine signs its indexes and packages with, as Alpine v3.24
 /// ships them, every architecture's.
@@ -127,12 +127,17 @@ pub const KEYS: Pin = Pin {
     sha256: "dd211936d544f4050924ce8aec078d24e7b1b036ae70b30bd07867349587c708",
 };
 
-/// The repositories a sweep resolves over unless told otherwise: the pinned
-/// release's `main` and `community`.
+/// The release whose repositories a sweep resolves over unless told
+/// otherwise: Alpine v3.24, until v3.25, whose apk is pinned
+/// ([`APK_STATIC`]), has its `community` repository.
+pub const RELEASE: &str = "v3.24";
+
+/// The repositories a sweep resolves over unless told otherwise:
+/// [`RELEASE`]'s `main` and `community`.
 pub fn default_repositories() -> Vec<String> {
     ["main", "community"]
         .iter()
-        .map(|repository| format!("{MIRROR}/{}/{repository}", APK_STATIC.release))
+        .map(|repository| format!("{MIRROR}/{RELEASE}/{repository}"))
         .collect()
 }
 
@@ -277,7 +282,7 @@ pub struct Fetched {
     /// The version of `apk-tools-static` the repositories offer, if any.
     pub offered: Option<String>,
     /// Where the offered apk.static was put, and the package it came from,
-    /// where it was asked for and differs from the pinned one.
+    /// where it was asked for and is newer than the pinned one.
     pub release_apk: Option<(PathBuf, PathBuf)>,
 }
 
@@ -369,7 +374,7 @@ impl Layout {
 /// of each repository of `urls` for `architecture`, then has apk.static
 /// load the indexes, verifying each with the keys and any `extra_keys`.
 /// With `release_apk`, also fetches the apk.static the repositories offer,
-/// where it is another version than the pinned one, and has the pinned apk
+/// where it is a later version than the pinned one, and has the pinned apk
 /// install it, which verifies it against the index that offers it.
 ///
 /// # Errors
@@ -471,12 +476,17 @@ pub fn fetch(
             }
         }
     }
+    // An apk the repositories offer at an earlier version than the pinned
+    // one is not one the dialect could come to follow.
+    let newer = offered
+        .as_ref()
+        .is_some_and(|(version, _)| *version > Dialect::V3_0.recorded_version(APK_STATIC.version));
     // The version as apk prints it and is asked for it.
     let offered = offered.map(|(version, at)| (printed(version.as_bytes()), at));
     let mut release = None;
     if let Some((version, at)) = &offered
         && release_apk
-        && version != APK_STATIC.version
+        && newer
     {
         release = Some(fetch_offered(&layout, &apk, version, *at)?);
     }
@@ -602,7 +612,7 @@ mod tests {
                     .apk()
                     .unwrap()
                     .banner()
-                    .starts_with("apk-tools 3.0.9")
+                    .starts_with("apk-tools 3.0.10")
             );
         }
     }
@@ -632,7 +642,7 @@ mod tests {
     fn a_pin_names_its_file_on_the_mirror() {
         assert_eq!(
             APK_STATIC.url(),
-            "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/apk-tools-static-3.0.9-r0.apk"
+            "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/apk-tools-static-3.0.10-r1.apk"
         );
     }
 }

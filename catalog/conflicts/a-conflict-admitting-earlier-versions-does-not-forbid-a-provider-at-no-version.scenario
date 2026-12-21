@@ -1,0 +1,22 @@
+[statement]
+A `!` entry whose operator admits earlier versions does not forbid a
+package providing the name at no version: `app` states `!v<3`, `a`
+provides `v` at no version, and asked for both, apk installs both, as it
+does with `!v>1`; with `!v` it refuses.
+
+[repository]
+P:app
+V:1
+D:!v<3
+
+P:a
+V:1
+p:v
+
+[request]
+app
+a
+
+[answer apk-tools 3.0.10-r1]
+install a 1
+install app 1

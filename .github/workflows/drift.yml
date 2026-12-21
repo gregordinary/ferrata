@@ -1,7 +1,7 @@
 name: Drift
 
-# What the apk the pinned Alpine release ships answers today, against the apk
-# the dialect was measured against.
+# What the apk the Alpine release a sweep resolves over ships answers today,
+# where it is later than the apk the dialect was measured against.
 #
 # Its own workflow rather than a job in CI, because it reaches the network on
 # purpose and runs apk.static tens of thousands of times. apk changes when
@@ -80,13 +80,13 @@ jobs:
       - name: Fetch apk.static, the keys, and the release's indexes
         # The pinned apk.static and keys are checked against their SHA-256
         # pins, and the pinned apk verifies each index with the keys as it
-        # loads it. Where the release offers another apk.static, the pinned
+        # loads it. Where the release offers a later apk.static, the pinned
         # apk installs it from the release, which checks it against the
         # signed index. Where the mirror no longer serves the pinned
-        # apk-tools-static, the release has moved past it: fetch says so, the
-        # job summary repeats it, and the run fails. The two apks are then
-        # compared from a fetched directory that still holds the pinned
-        # package.
+        # apk-tools-static, the pinned apk's release has moved past it:
+        # fetch says so, the job summary repeats it, and the run fails. The
+        # two apks are then compared from a fetched directory that still
+        # holds the pinned package.
         env:
           CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
         run: |
@@ -326,12 +326,12 @@ jobs:
         with:
           name: report
           path: report.txt
-      - name: Fail where the release ships another apk
+      - name: Fail where the release ships a later apk
         # Gates nothing: a failed scheduled run is what tells a maintainer the
         # release has moved past the dialect's apk, and the report says how
         # far. The answer is a measurement of the new apk and, where it
         # resolves otherwise, a release of ferrata that follows it.
         if: needs.detect.outputs.changed == 'true'
         run: |
-          echo "The release ships another apk.static than the pinned one; see the report."
+          echo "The release ships a later apk.static than the pinned one; see the report."
           exit 1

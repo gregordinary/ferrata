@@ -25,10 +25,10 @@
 //! - **`><`**, or `<>`, followed by a package's identity checksum, names one
 //!   build of one package. apk writes a package installed from a file into
 //!   the world this way.
-//! - **A name provided at no version** stands below every version: an entry
-//!   whose operator admits an earlier version admits a package providing its
-//!   name at no version, and any other operator does not
-//!   ([`Dependency::admits_no_version`]).
+//! - **A name provided at no version** is ordered against no version: an
+//!   entry stating no version, or whose operator admits every ordering,
+//!   admits a package providing its name at no version, and any other
+//!   operator does not ([`Dependency::admits_no_version`]).
 //!
 //! A repository tag (`name@tag`) is part of the syntax, and ferrata does not
 //! read it.
@@ -235,16 +235,18 @@ impl Dependency {
 
     /// Whether the entry admits a package providing its name at no version.
     ///
-    /// No version stands below every version, so an entry admits it where
-    /// its operator admits an earlier version than the one stated, as `<`,
-    /// `<=` and `<~` do, and where it states nothing but the name. An entry
-    /// naming an identity admits none.
+    /// No version is ordered against none, so an entry admits it where it
+    /// states nothing but the name, or where its operator admits every
+    /// ordering, as `<>=` and `<>~` do; an entry admitting only earlier
+    /// versions, as `<` does, admits it no more than one admitting later
+    /// ones. An entry naming an identity admits none.
     ///
     /// ```
     /// use ferrata::Dialect;
     ///
-    /// assert!(Dialect::V3_0.dependency("so:libz.so.1<2")?.admits_no_version());
     /// assert!(Dialect::V3_0.dependency("so:libz.so.1")?.admits_no_version());
+    /// assert!(Dialect::V3_0.dependency("so:libz.so.1<>=1")?.admits_no_version());
+    /// assert!(!Dialect::V3_0.dependency("so:libz.so.1<2")?.admits_no_version());
     /// assert!(!Dialect::V3_0.dependency("so:libz.so.1>=1")?.admits_no_version());
     /// # Ok::<(), Box<dyn core::error::Error>>(())
     /// ```
@@ -252,7 +254,7 @@ impl Dependency {
         match &self.constraint {
             Constraint::Any => true,
             Constraint::Identity(_) => false,
-            Constraint::Version(operator, _) => operator.less,
+            Constraint::Version(operator, _) => operator.less && operator.equal && operator.greater,
         }
     }
 

@@ -42,14 +42,17 @@
 //!   own version, and for each name it provides, at the version it provides
 //!   it at or at none. Every version a repository offers is a candidate, not
 //!   only the latest (`versions/an-older-version-answers-a-constraint`). A
-//!   name provided at no version stands below every version: it answers a
-//!   dependency that states no version, and one whose operator admits an
-//!   earlier version
-//!   (`providers/a-provider-at-no-version-answers-an-entry-admitting-earlier-versions`,
-//!   `providers/a-dependency-admitting-earlier-versions-is-met-at-no-version`),
+//!   name provided at no version is ordered against no version: it answers
+//!   a dependency that states no version, and one whose operator admits
+//!   every ordering
+//!   (`providers/a-provider-at-no-version-answers-an-entry-admitting-every-ordering`),
+//!   and no other, not one admitting earlier versions
+//!   (`providers/a-provider-at-no-version-does-not-answer-an-entry-admitting-earlier-versions`,
+//!   `providers/a-dependency-admitting-earlier-versions-is-not-met-at-no-version`),
 //!   in a condition and a `!` entry too
-//!   (`install-if/a-condition-admitting-earlier-versions-is-met-at-no-version`,
-//!   `conflicts/a-conflict-admitting-earlier-versions-forbids-a-provider-at-no-version`).
+//!   (`install-if/a-condition-admitting-earlier-versions-is-not-met-at-no-version`,
+//!   `conflicts/a-conflict-admitting-earlier-versions-does-not-forbid-a-provider-at-no-version`,
+//!   `conflicts/a-conflict-admitting-every-ordering-forbids-a-provider-at-no-version`).
 //!   [`Record::answers`] asks this of one record and an entry, and
 //!   [`Requirement::answered_by`] of one record and a requirement, by the
 //!   same rule.
@@ -537,15 +540,31 @@
 //! Most are observed rather than understood: the scenario shows what apk
 //! does, and the rule behind it is not yet known.
 //!
-//! - **Passing over a candidate whose dependency cannot be met.** apk
-//!   passes over such a candidate beside one depending on a package the
-//!   request names
+//! - **Passing over a candidate with a fault of its own.** apk passes over
+//!   a candidate whose dependency nothing can meet, whose dependency the
+//!   package chosen for that name does not admit, or whose `!` entry
+//!   forbids a package chosen, where a requirement from outside the name's
+//!   candidates ties it, and takes the next candidate; ferrata passes over
+//!   only some of these and refuses the rest. Such a candidate passed over
+//!   beside one depending on a package the request names
 //!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-on-a-requested-package`),
-//!   and beside one needing the name the candidate carries
-//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-needing-its-name`);
-//!   ferrata refuses. Where a name has several requirers, apk does not pass
-//!   over beside one depending on the second of them, and ferrata does
-//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-beside-one-depending-on-the-second-of-two-requirers`).
+//!   beside one needing the name the candidate carries
+//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-needing-its-name`),
+//!   beside one depending above a package installed for its condition
+//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-beside-one-depending-above-a-condition`),
+//!   through a package beside the chain of requirers
+//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-for-a-package-beside-the-chain`),
+//!   and for a requested name
+//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-for-a-requested-name`,
+//!   `decision-order/a-later-candidate-a-requested-package-fails-is-chosen-and-refused`);
+//!   one a holder leaves no version of a dependency for
+//!   (`refusals/a-holder-does-not-rule-out-a-dependent-nothing-could-meet`);
+//!   and one whose `!` entry forbids a package chosen
+//!   (`conflicts/a-conflict-between-two-requested-names-steers-neither`,
+//!   `conflicts/a-dependency-does-not-give-way-to-the-one-provider-of-a-name-needing-it`,
+//!   `install-if/a-conflict-with-the-request-refuses-it`). Several of these
+//!   scenarios' names state what apk did before it passed such candidates
+//!   over.
 //! - **Packages installed for their condition.** A package whose condition
 //!   the walk completes waits for its turn where apk's table puts it after
 //!   another package's decision

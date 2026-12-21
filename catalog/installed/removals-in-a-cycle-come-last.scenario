@@ -25,7 +25,7 @@ V:1
 [request]
 b
 
-[answer apk-tools 3.0.9-r0]
+[answer apk-tools 3.0.10-r1]
 remove x 1
 remove y 1
 install b 1

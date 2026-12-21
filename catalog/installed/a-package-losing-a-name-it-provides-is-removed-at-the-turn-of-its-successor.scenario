@@ -47,7 +47,7 @@ icu-libs
 [request]
 app
 
-[answer apk-tools 3.0.9-r0]
+[answer apk-tools 3.0.10-r1]
 remove old 1-r0
 install a 1-r0
 install b 1-r0

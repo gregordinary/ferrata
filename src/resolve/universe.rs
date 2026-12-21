@@ -332,8 +332,9 @@ impl<'a> Universe<'a> {
     /// identity admits the package of that name with that identity, one with
     /// no constraint admits any candidate, and one with a constraint admits
     /// a candidate at a version it admits, and one at no version where it
-    /// admits an earlier version
-    /// (`providers/a-provider-at-no-version-answers-an-entry-admitting-earlier-versions`).
+    /// admits every ordering
+    /// (`providers/a-provider-at-no-version-answers-an-entry-admitting-every-ordering`,
+    /// `providers/a-provider-at-no-version-does-not-answer-an-entry-admitting-earlier-versions`).
     /// No entry admits every candidate.
     pub(super) fn admits(
         &self,

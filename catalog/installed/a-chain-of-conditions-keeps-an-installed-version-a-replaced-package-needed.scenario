@@ -38,7 +38,7 @@ D:py
 [request]
 lt>21
 
-[answer apk-tools 3.0.9-r0]
+[answer apk-tools 3.0.10-r1]
 | ERROR: unable to select packages:
 |   py-3.12:
 |     breaks: l22-22[py~3.14]

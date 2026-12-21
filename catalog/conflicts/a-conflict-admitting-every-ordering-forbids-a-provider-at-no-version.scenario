@@ -1,0 +1,22 @@
+[statement]
+A `!` entry whose operator admits every ordering forbids a package
+providing the name at no version: `a` provides `v` at no version, and
+asked for `a` with `!v<>=3`, apk refuses, as it does with `!v`
+(`conflicts/a-conflict-admitting-earlier-versions-does-not-forbid-a-provider-at-no-version`).
+
+[repository]
+P:a
+V:1
+k:10
+p:v
+
+[request]
+a
+!v<>=3
+
+[answer apk-tools 3.0.10-r1]
+| ERROR: unable to select packages:
+|   a-1:
+|     breaks: world[!v3]
+|     satisfies: world[a]
+refused
