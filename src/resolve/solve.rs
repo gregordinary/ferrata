@@ -414,6 +414,8 @@ struct Solve<'u, 'a: 'r, 'r> {
     causes: Vec<Cause>,
     /// Why each package was installed, by package, for those installed.
     installed_for: Vec<Option<Cause>>,
+    /// For each package installed, how many were installed before it.
+    installed_at: Vec<Option<usize>>,
     /// Whether a package installed for its condition has a `!` entry in it.
     negating: bool,
     pending: BTreeSet<Pending>,
@@ -481,6 +483,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             chosen: Vec::new(),
             causes: Vec::new(),
             installed_for: vec![None; universe.package_count()],
+            installed_at: vec![None; universe.package_count()],
             negating: false,
             pending: BTreeSet::new(),
             work: VecDeque::new(),
@@ -2272,6 +2275,92 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             .map(|(named, entry)| Ruling::Forbids(named, entry))
     }
 
+    /// Whether `package`, installed for its condition, leaves `name`, which
+    /// it provides at `version`, unanswered: a name packages only provide,
+    /// which it provides at no version, no candidate of which apk would
+    /// choose, required already, and which the request or the world names,
+    /// or whose condition the package installed last of those completing it
+    /// was installed for a name they do not name. apk decides the name
+    /// still, and refuses it
+    /// (`install-if/a-package-installed-for-its-condition-does-not-answer-a-name-required-before`);
+    /// otherwise the package answers it
+    /// (`install-if/a-package-installed-for-its-condition-answers-a-name-the-package-completing-it-requires`),
+    /// as it does where a requirement on its own name is pending, as one
+    /// installed as a dependency does
+    /// (`install-if/a-package-installed-for-its-condition-answers-a-name-required-before-where-its-own-name-is-required`,
+    /// `install-if/a-package-whose-condition-another-condition-s-package-completes-answers-a-name-required-before`).
+    fn answers_late(
+        &self,
+        package: PackageId,
+        cause: Cause,
+        name: NameId,
+        version: Option<&Version>,
+    ) -> bool {
+        let state = self.state(name);
+        let universe = self.universe;
+        if !matches!(cause, Cause::Condition)
+            || version.is_some()
+            || !state.pending
+            || state.answered
+            || self.state(universe.package(package).name).pending
+            || universe.name(name).real
+            || universe
+                .name(name)
+                .providers
+                .iter()
+                .any(|&candidate| universe.choosable(candidate))
+        {
+            return false;
+        }
+        // Whether the package completing the condition was installed for
+        // a name the request or the world names.
+        let completing_asked = self
+            .completed_at(package)
+            .and_then(|at| self.causes.get(at).copied())
+            .is_some_and(|cause| match cause {
+                Cause::Chosen(chosen, _) => self.state(chosen).asked,
+                Cause::Condition => false,
+            });
+        state.asked || !completing_asked
+    }
+
+    /// How many packages were installed before the one that completed
+    /// `package`'s condition: of each entry but its `!` entries, the first
+    /// package installed that answers it, and the last of those; for a
+    /// condition of `!` entries alone, the first package installed of a
+    /// name it names at a version its entry does not forbid.
+    fn completed_at(&self, package: PackageId) -> Option<usize> {
+        let universe = self.universe;
+        let condition = &universe.package(package).condition;
+        let first = |name: NameId, entry: &Dependency, forbidding: bool| {
+            universe
+                .name(name)
+                .providers
+                .iter()
+                .filter(|&&(other, version)| {
+                    other != package
+                        && universe.admits(Some(entry), name, other, version) != forbidding
+                })
+                .filter_map(|&(other, _)| self.installed_at.get(other.index()).copied().flatten())
+                .min()
+        };
+        let positive: Vec<Option<usize>> = condition
+            .iter()
+            .filter(|(_, entry)| !entry.is_conflict())
+            .map(|&(name, entry)| first(name, entry, false))
+            .collect();
+        if positive.is_empty() {
+            condition
+                .iter()
+                .filter_map(|&(name, entry)| first(name, entry, true))
+                .min()
+        } else {
+            positive
+                .into_iter()
+                .try_fold(0, |last, at| at.map(|at| last.max(at)))
+        }
+    }
+
     /// Installs `package`, one of the candidates, for `cause`: it holds
     /// each name it provides at a version, what it forbids is ruled out,
     /// and its dependencies are required.
@@ -2286,6 +2375,9 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             return Err(self.conflicting_with_itself(package, cause));
         }
         self.set_fate(package, Fate::Installed);
+        if let Some(slot) = self.installed_at.get_mut(package.index()) {
+            *slot = Some(self.chosen.len());
+        }
         self.chosen.push(package);
         self.causes.push(cause);
         if let Some(slot) = self.installed_for.get_mut(package.index()) {
@@ -2295,7 +2387,9 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             self.negating |= negated_names(universe, package).next().is_some();
         }
         for &(name, version) in &installed.provides {
-            self.state_mut(name).answered = true;
+            if !self.answers_late(package, cause, name, version) {
+                self.state_mut(name).answered = true;
+            }
             self.answer_conditions(package, name, version);
         }
         self.claim(package);

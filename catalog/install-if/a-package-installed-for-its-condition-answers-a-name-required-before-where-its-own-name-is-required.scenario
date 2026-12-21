@@ -1,0 +1,32 @@
+[statement]
+A package installed for its condition answers a name packages only
+provide, required before, where a requirement on its own name is pending,
+as a package installed as a dependency does: `b` and `so:x` are
+requested; `b` 1 needs `v`, which `f` 1 provides at version 1 and needs
+`c`, and `c` 2, whose condition is `f`, provides `so:x` at no version
+without a priority. apk installs `c` 2, which answers `so:x`. Contrast
+`a-package-installed-for-its-condition-does-not-answer-a-name-required-before`.
+
+[repository]
+P:c
+V:2
+p:so:x
+i:f
+
+P:f
+V:1
+D:c
+p:v=1
+
+P:b
+V:1
+D:v
+
+[request]
+b
+so:x
+
+[answer apk-tools 3.0.10-r1]
+install c 2
+install f 1
+install b 1

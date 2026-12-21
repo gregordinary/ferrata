@@ -1,0 +1,37 @@
+[statement]
+A package installed for its condition answers a name packages only
+provide, required before, where its own name is required too: `v` is
+requested, and `b` 1, which provides it with a priority, needs `a`; `e`
+1, whose condition is `a`, needs `w`, which `f` 1 provides at no version
+without a priority; `f` 1's condition is `e`, and it needs `f`. apk
+installs `f` 1, which answers `w`.
+
+[repository]
+P:b
+V:1
+k:10
+D:a
+p:v
+
+P:f
+V:1
+D:f
+p:w
+i:e
+
+P:a
+V:3
+
+P:e
+V:1
+D:w
+i:a
+
+[request]
+v
+
+[answer apk-tools 3.0.10-r1]
+install a 3
+install f 1
+install e 1
+install b 1

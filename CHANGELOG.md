@@ -140,6 +140,18 @@ and in what way.
   v3.23, and 2,000 such pairs whose request also upgrades the first
   name. Of 15,000 generated repositories and requests, 243 are answered
   otherwise than apk-tools 3.0.10 answers them, where 266 were.
+- A package installed for its `install_if` condition no longer answers a
+  name it provides at no version where packages only provide that name,
+  none of them with a priority, the name is required already, no
+  requirement on the package's own name is pending, and the request or
+  the world names the name or the package completing the condition was
+  installed for a name they do not name, as apk refuses the name there.
+  No answer over Alpine measured changes: over Alpine v3.24 and v3.23,
+  every name alone; over Alpine v3.24, 2,000 layered pairs, 2,000 whose
+  root is installed from v3.23, and 2,000 such pairs whose request also
+  upgrades the first name. Of 15,000 generated repositories and
+  requests, 229 are answered otherwise than apk-tools 3.0.10 answers
+  them, where 243 were.
 
 ### Fixed
 

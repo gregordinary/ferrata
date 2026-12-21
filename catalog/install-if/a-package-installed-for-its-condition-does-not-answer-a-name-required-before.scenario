@@ -1,16 +1,18 @@
 [statement]
-Observed; the rule is not yet known in full. A package installed for its
-condition, providing a name at no version without a priority, does not
-answer that name where it was required before and packages only provide
-it, none of them with a priority: `top` needs `c` and `y`, and `x`,
-triggered by `y`, provides `c`; apk refuses `c`. Required only after `x`
-is installed, `c` is answered by it; so it is where another provider of
-`c` has a priority
+A package installed for its condition, providing a name at no version
+without a priority, does not answer that name where it was required
+before, packages only provide it, none of them with a priority, and the
+package completing the condition was installed for a name the request
+does not name: `top` needs `c` and `y`, and `x`, triggered by `y`,
+provides `c`; apk refuses `c`. Required only after `x` is installed, `c`
+is answered by it; so it is where another provider of `c` has a priority
 (`a-package-installed-for-its-condition-answers-a-name-a-candidate-apk-would-choose-is-left-for`),
 where `x` is installed as a dependency
 (`a-package-installed-as-a-dependency-answers-a-name-required-before`),
-and where only the package completing the condition requires `c`
-(`a-package-installed-for-its-condition-answers-a-name-the-package-completing-it-requires`).
+where only the package completing the condition requires `c`
+(`a-package-installed-for-its-condition-answers-a-name-the-package-completing-it-requires`),
+and where a requirement on `x`'s own name is pending
+(`a-package-installed-for-its-condition-answers-a-name-required-before-where-its-own-name-is-required`).
 
 [repository]
 P:x

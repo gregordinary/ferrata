@@ -275,6 +275,18 @@
 //!   `install-if/a-package-whose-condition-two-requested-packages-complete-waits-for-the-decision-of-its-name`,
 //!   `install-if/a-package-whose-condition-holds-is-installed-where-the-choices-chose-it-for-its-name`,
 //!   `install-if/a-package-whose-condition-holds-is-installed-where-no-other-candidate-apk-would-choose-is-left`).
+//!   Installed so, it answers each name it provides at no version, unless
+//!   packages only provide that name, none of them with a priority, it is
+//!   required already, no requirement on the package's own name is
+//!   pending, and the request or the world names it or the package
+//!   completing the condition was installed for a name they do not name:
+//!   apk refuses the name then
+//!   (`install-if/a-package-installed-for-its-condition-does-not-answer-a-name-required-before`,
+//!   `install-if/a-package-installed-for-its-condition-answers-a-name-the-package-completing-it-requires`,
+//!   `install-if/a-package-installed-for-its-condition-answers-a-name-required-before-where-its-own-name-is-required`,
+//!   `install-if/a-package-whose-condition-another-condition-s-package-completes-answers-a-name-required-before`,
+//!   `install-if/a-package-installed-for-its-condition-answers-a-name-a-candidate-apk-would-choose-is-left-for`,
+//!   `install-if/a-package-installed-as-a-dependency-answers-a-name-required-before`).
 //!   A condition whose `!` entry names a name the package itself holds,
 //!   its own or one it provides at a version, never holds, whatever
 //!   version the entry admits
@@ -660,12 +672,8 @@
 //!   the walk completes waits for its turn where apk's table puts it after
 //!   another package's decision
 //!   (`install-if/a-condition-the-walk-reaches-waits-for-its-turn`). A
-//!   package installed for its condition does not answer a name at no
-//!   version required before it was installed, where packages only provide
-//!   the name and none with a priority
-//!   (`install-if/a-package-installed-for-its-condition-does-not-answer-a-name-required-before`).
-//!   Nor does a package chosen for another name answer a name it provides
-//!   at no version, required before it was installed, where the name's
+//!   package chosen for another name does not answer a name it provides at
+//!   no version, required before it was installed, where the name's
 //!   preliminary choice is another package
 //!   (`decision-order/a-name-a-package-installed-provides-at-no-version-is-still-decided-for-its-choice`).
 //!   A package whose condition holds waits for the decision of a name it
