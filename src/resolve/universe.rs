@@ -63,6 +63,11 @@ pub(super) struct Package<'a> {
     /// provides, in the order stated. A name appears once, at its first
     /// mention.
     pub(super) provides: Vec<(NameId, Option<&'a Version>)>,
+    /// The entries of [`Package::provides`] ordered by [`NameId`], so that
+    /// a name is looked up by a binary search ([`Package::candidacy`]) and
+    /// two packages' names are compared in one pass
+    /// ([`Universe::holds_against`]).
+    by_name: Vec<(NameId, Option<&'a Version>)>,
     /// What the package depends on, in the order stated. Conflicts are left
     /// out.
     pub(super) depends: Vec<(NameId, &'a Dependency)>,
@@ -99,10 +104,18 @@ impl<'a> Package<'a> {
     /// candidate for it: `Some(None)` where it provides the name at no
     /// version.
     pub(super) fn candidacy(&self, name: NameId) -> Option<Option<&'a Version>> {
-        self.provides
-            .iter()
-            .find(|&&(provided, _)| provided == name)
+        self.by_name
+            .binary_search_by_key(&name, |&(provided, _)| provided)
+            .ok()
+            .and_then(|at| self.by_name.get(at))
             .map(|&(_, version)| version)
+    }
+
+    /// The most entries [`Package::candidacy`] looks at: the probes of a
+    /// binary search over the names the package is a candidate for.
+    pub(super) fn candidacy_probes(&self) -> usize {
+        let probes = usize::BITS.saturating_sub(self.by_name.len().leading_zeros());
+        usize::try_from(probes).unwrap_or(usize::MAX)
     }
 }
 
@@ -210,10 +223,14 @@ impl<'a> Universe<'a> {
         }
         self.identities.insert(record.identity(), Some(id));
 
-        let mut provides: Vec<(NameId, Option<&'a Version>)> = Vec::new();
+        // Its own name, and each it provides.
+        let stated = record.provides().len().saturating_add(1);
+        let mut provides: Vec<(NameId, Option<&'a Version>)> = Vec::with_capacity(stated);
+        let mut by_name: Vec<(NameId, Option<&'a Version>)> = Vec::with_capacity(stated);
         for (text, version) in record.candidacies() {
             let provided = self.intern(text.as_bytes());
-            if provides.iter().all(|(known, _)| *known != provided) {
+            if let Err(at) = by_name.binary_search_by_key(&provided, |&(known, _)| known) {
+                by_name.insert(at, (provided, version));
                 provides.push((provided, version));
                 if let Some(entry) = self.names.get_mut(provided.index()) {
                     entry.providers.push((id, version));
@@ -255,6 +272,7 @@ impl<'a> Universe<'a> {
             record,
             name,
             provides,
+            by_name,
             depends,
             conflicts,
             condition,
@@ -400,13 +418,29 @@ impl<'a> Universe<'a> {
     /// rule; the solver applies it name by name as it installs a package
     /// (`Solve::claim`), and the preliminary choices through an index of
     /// what each choice holds and provides (`Choices::against`).
+    ///
+    /// The two packages' names are walked together in order, a step for
+    /// each: a name both are candidates for clashes where either is one at
+    /// a version.
     pub(super) fn holds_against(&self, a: PackageId, b: PackageId) -> bool {
-        let clash = |x: PackageId, y: PackageId| {
-            self.package(x)
-                .holds()
-                .any(|held| self.package(y).candidacy(held).is_some())
-        };
-        a != b && (clash(a, b) || clash(b, a))
+        if a == b {
+            return false;
+        }
+        let (mut x, mut y) = (
+            self.package(a).by_name.as_slice(),
+            self.package(b).by_name.as_slice(),
+        );
+        while let (Some((&(m, v), x_rest)), Some((&(n, w), y_rest))) =
+            (x.split_first(), y.split_first())
+        {
+            match m.cmp(&n) {
+                Ordering::Less => x = x_rest,
+                Ordering::Greater => y = y_rest,
+                Ordering::Equal if v.is_some() || w.is_some() => return true,
+                Ordering::Equal => (x, y) = (x_rest, y_rest),
+            }
+        }
+        false
     }
 
     /// Whether apk may choose `candidate`: a provider at no version only
@@ -574,5 +608,77 @@ impl<'a> Universe<'a> {
     )]
     pub(super) fn name(&self, id: NameId) -> &Name<'a> {
         &self.names[id.0]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use super::*;
+    use crate::Dialect;
+    use crate::index::{Located, read};
+
+    /// Adds `records` to `universe` in order, each a package of its own.
+    fn packages<'a>(universe: &mut Universe<'a>, records: &'a [Record]) -> Vec<PackageId> {
+        records
+            .iter()
+            .map(|record| universe.add(record).unwrap())
+            .collect()
+    }
+
+    /// The records of an index's text, each stating its own identity.
+    fn records(text: &str) -> Vec<Record> {
+        read(Dialect::V3_0, text)
+            .map(|item| item.map(Located::into_record))
+            .collect::<Result<_, _>>()
+            .unwrap()
+    }
+
+    #[test]
+    fn a_name_clashes_where_either_package_holds_it() {
+        let records = records(
+            "C:Q1aaaaaaaaaaaaaaaaaaaaaaaaaaa=\nP:a\nV:1\np:k=1 m x=1\n\n\
+             C:Q1bbbbbbbbbbbbbbbbbbbbbbbbbbb=\nP:b\nV:1\np:j l x y\n\n\
+             C:Q1ccccccccccccccccccccccccccc=\nP:c\nV:1\np:x y\n\n\
+             C:Q1ddddddddddddddddddddddddddd=\nP:d\nV:1\np:k=2 z\n\n\
+             C:Q1eeeeeeeeeeeeeeeeeeeeeeeeeee=\nP:y\nV:1\n\n",
+        );
+        let mut universe = Universe::default();
+        let [a, b, c, d, y] = packages(&mut universe, &records)[..] else {
+            panic!("five packages");
+        };
+        // A name held at a version, against one provided at none, either
+        // way round; its own name is held too.
+        assert!(universe.holds_against(a, b));
+        assert!(universe.holds_against(b, a));
+        assert!(universe.holds_against(y, c));
+        assert!(universe.holds_against(c, y));
+        // Names provided at no version by both, or not shared, do not clash.
+        assert!(!universe.holds_against(b, c));
+        assert!(!universe.holds_against(c, d));
+        assert!(!universe.holds_against(a, a));
+        // Two packages holding one name clash.
+        assert!(universe.holds_against(a, d));
+    }
+
+    #[test]
+    fn a_package_is_a_candidate_for_a_name_at_its_first_mention() {
+        let records = records("C:Q1aaaaaaaaaaaaaaaaaaaaaaaaaaa=\nP:a\nV:1\np:x y=2 x=3 w\n\n");
+        let mut universe = Universe::default();
+        let [a] = packages(&mut universe, &records)[..] else {
+            panic!("one package");
+        };
+        let package = universe.package(a);
+        let at = |text: &str| {
+            let candidacy = package.candidacy(universe.id(text).unwrap());
+            candidacy.map(|version| version.map(Version::as_bytes))
+        };
+        assert_eq!(at("x"), Some(None));
+        assert_eq!(at("y"), Some(Some(b"2".as_slice())));
+        assert_eq!(at("w"), Some(None));
+        assert_eq!(at("a"), Some(Some(b"1".as_slice())));
+        assert_eq!(package.provides.len(), 4);
+        assert_eq!(package.by_name.len(), 4);
     }
 }

@@ -766,7 +766,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         let mut through = Vec::new();
         for &package in chosen {
             let candidate = universe.package(package);
-            self.spend(candidate.provides.len().saturating_add(1))?;
+            self.spend(candidate.candidacy_probes().saturating_add(1))?;
             let version = candidate.candidacy(name).flatten();
             if Some(package) != best {
                 let steps = self.steps_except(package, Step::Name(name))?;
@@ -931,9 +931,9 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                     let Step::Name(earlier) = earlier else {
                         continue;
                     };
-                    let provides = &universe.package(best).provides;
-                    self.spend(provides.len())?;
-                    let answers = provides.iter().any(|&(provided, _)| provided == earlier);
+                    let candidate = universe.package(best);
+                    self.spend(candidate.candidacy_probes().saturating_add(1))?;
+                    let answers = candidate.candidacy(earlier).is_some();
                     let mut next = None;
                     if answers {
                         next = Some(best);
@@ -1598,19 +1598,20 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
     /// ([`Universe::answers`]).
     fn answers(&self, package: PackageId, name: NameId, entry: &Dependency) -> Work<bool> {
         let universe = self.universe;
-        self.spend(universe.package(package).provides.len().saturating_add(1))?;
+        let probes = universe.package(package).candidacy_probes();
+        self.spend(probes.saturating_add(1))?;
         Ok(universe.answers(package, name, Some(entry)))
     }
 
     /// Whether `a` and `b` hold a name against each other
-    /// ([`Universe::holds_against`]).
+    /// ([`Universe::holds_against`]), a step for each name of either.
     fn holds_against(&self, a: PackageId, b: PackageId) -> Work<bool> {
         let universe = self.universe;
         let (a_provides, b_provides) = (
             universe.package(a).provides.len(),
             universe.package(b).provides.len(),
         );
-        self.spend(a_provides.saturating_mul(b_provides).saturating_mul(2))?;
+        self.spend(a_provides.saturating_add(b_provides))?;
         Ok(universe.holds_against(a, b))
     }
 
@@ -1618,8 +1619,8 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
     fn forbids(&self, by: PackageId, package: PackageId) -> Work<bool> {
         let universe = self.universe;
         let conflicts = &universe.package(by).conflicts;
-        let provides = universe.package(package).provides.len();
-        self.spend(conflicts.len().saturating_mul(provides.saturating_add(1)))?;
+        let probes = universe.package(package).candidacy_probes();
+        self.spend(conflicts.len().saturating_mul(probes.saturating_add(1)))?;
         Ok(by != package
             && conflicts
                 .iter()
@@ -1692,8 +1693,8 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
             return Ok(false);
         };
         let condition = &universe.package(turn).condition;
-        let provides = universe.package(package).provides.len();
-        self.spend(condition.len().saturating_mul(provides.saturating_add(1)))?;
+        let probes = universe.package(package).candidacy_probes();
+        self.spend(condition.len().saturating_mul(probes.saturating_add(1)))?;
         Ok(condition
             .iter()
             .any(|&(name, _)| universe.package(package).candidacy(name).is_some()))
