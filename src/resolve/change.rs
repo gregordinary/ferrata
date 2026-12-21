@@ -9,19 +9,21 @@
 //!   is installed otherwise. Each package installed that the resolution
 //!   drops and nothing replaces is removed.
 //! - **Waiting.** A removal waits for the changes to the installed packages
-//!   that need it: a package removed that needs it, through a dependency or
-//!   an `install_if` condition, and a package replaced whose dependency
+//!   that depend on it: a package removed, and a package replaced that
 //!   needs its own name, or a name it provides at a version that no package
 //!   of the resolution provides. Packages that stay as they are hold
-//!   nothing up.
+//!   nothing up, and neither does an `install_if` condition, which is not
+//!   followed either: before any removal goes, it pulls the removals whose
+//!   condition names it by its own name, where they can go then.
 //! - **Order.** First, the removals in the order the installed packages are
-//!   given. Each goes at its place where it waits for nothing then, after
-//!   the removals waiting on it through a name it provides at no version or
-//!   through a condition, which it pulls: those through such a name first,
-//!   each kind in the order of apk's table of names, each package at the
-//!   first of the names it carries and provides, and each pulled in the
-//!   same way. One needed through a name it provides at a version pulls
-//!   nothing; one a package of the resolution displaces, providing its own
+//!   given. Each goes at its place where it waits for nothing then. Where
+//!   it waits on nothing but removals needing it through a name it provides
+//!   at no version, it pulls those first, in the order of apk's table of
+//!   names, each package at the first of the names it carries and provides;
+//!   each goes whatever holds it, after the removals still waiting on it,
+//!   pulled in the same way, by the name each needs it through and then in
+//!   the table's order. One needed through a name it provides at a version
+//!   pulls nothing; one a package of the resolution displaces, providing its own
 //!   name or a name it holds that a package kept or replaced needs, waits
 //!   for that package. Any package displaced, sharing a name with a package
 //!   of the resolution in any form, goes, at the latest, just before the
@@ -359,6 +361,22 @@ fn successors(
         .collect()
 }
 
+/// The removals a pull reaches from one, each with how it is reached.
+type Pulls = Vec<(Pull, usize)>;
+
+/// How a removal is reached in a pull.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pull {
+    /// At its own place in the database.
+    Root,
+    /// Through a name it provides at no version, or as one still waiting on
+    /// a package so pulled: it goes whatever holds it, once no removal waits
+    /// on it.
+    Taken,
+    /// Through a condition naming it: it goes only where it can go then.
+    Condition,
+}
+
 /// What becomes of an installed package.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Fate {
@@ -431,6 +449,10 @@ struct Order<'a, 'f> {
     /// For each installed package, whether a walk of [`Order::cascade`]
     /// has reached it: false between walks.
     seen: Vec<bool>,
+    /// For each installed package, whether [`Order::cascade`] is removing,
+    /// before it, the packages whose condition names it: false between
+    /// removals.
+    pulling: Vec<bool>,
     /// For each installed package, the place in apk's table of names of
     /// the first of the names it carries and provides, apk having read the
     /// world's names first
@@ -518,17 +540,22 @@ impl<'a, 'f> Order<'a, 'f> {
                         .iter()
                         .position(|&(provided, _)| provided == name)
                         .unwrap_or(usize::MAX);
+                    // A condition orders only the removal of a removed
+                    // package's, and only of the packages it names by
+                    // their own names
+                    // (`installed/a-package-a-replaced-package-s-condition-names-is-removed-first`,
+                    // `installed/a-condition-through-a-provided-name-orders-nothing`).
+                    if condition && (fate != Fate::Removed || !carried) {
+                        continue;
+                    }
                     // A package replaced waits for nothing it needed
                     // through a name provided at no version
                     // (`installed/a-provider-at-no-version-is-removed-before-a-replacement-of-what-needed-it`),
                     // nor through one the resolution still provides
-                    // (`installed/a-provider-replaced-for-a-package-replaced-is-removed-first`),
-                    // nor through its condition
-                    // (`installed/a-package-a-replaced-package-s-condition-names-is-removed-first`).
+                    // (`installed/a-provider-replaced-for-a-package-replaced-is-removed-first`).
                     let waits = fate == Fate::Removed
-                        || (!condition
-                            && (carried
-                                || (version.is_some() && !provided.contains(entry.name()))));
+                        || carried
+                        || (version.is_some() && !provided.contains(entry.name()));
                     if !waits {
                         continue;
                     }
@@ -572,17 +599,28 @@ impl<'a, 'f> Order<'a, 'f> {
                 // its own, a package does not follow
                 // (`installed/a-package-needed-by-name-and-through-a-provided-name-is-removed-last`).
                 need.follows &= !need.late;
+                // A condition holds up no removal and is not followed: the
+                // package it names pulls its package where that can go
+                // (`installed/a-package-a-condition-names-goes-though-the-package-whose-condition-it-is-cannot`,
+                // `installed/the-packages-a-removed-package-s-condition-names-go-in-the-database-s-order`).
+                if need.condition {
+                    need.follows = false;
+                    if let Some(list) = pullers.get_mut(need.of) {
+                        list.push((true, at));
+                    }
+                    continue;
+                }
                 if let Some(list) = waits_for.get_mut(need.of) {
                     list.push((at, need.through));
                 }
-                // A removal pulls one waiting on it through a condition or
-                // a name it provides at no version; one needing it by its
-                // own name it waits for, to follow it.
+                // A removal pulls one waiting on it through a name it
+                // provides at no version; one needing it by its own name it
+                // waits for, to follow it.
                 if fate == Fate::Removed
-                    && (need.condition || !need.follows)
+                    && !need.follows
                     && let Some(list) = pullers.get_mut(need.of)
                 {
-                    list.push((need.condition, at));
+                    list.push((false, at));
                 }
                 if need.late
                     && let Some(slot) = late.get_mut(need.of)
@@ -621,6 +659,7 @@ impl<'a, 'f> Order<'a, 'f> {
             removed: vec![false; installed.len()],
             active: vec![false; installed.len()],
             seen: vec![false; installed.len()],
+            pulling: vec![false; installed.len()],
             places,
             changes: Vec::new(),
         }
@@ -664,14 +703,24 @@ impl<'a, 'f> Order<'a, 'f> {
         }
     }
 
-    /// Removes the installed package at `root`, after the removals waiting
-    /// on it that can go now, each pulled in the same way: those needing it
-    /// through a name it provides at no version, then those through a
-    /// condition, each in the order of apk's table of names, at the first
-    /// of the names it carries and provides
+    /// Removes the installed package at `root`, at its place in the
+    /// database, after the removals it pulls, where it waits on nothing but
+    /// those needing it through a name it provides at no version
+    /// (`installed/a-removal-waiting-on-one-needing-it-by-name-pulls-nothing`,
+    /// `installed/a-removal-a-package-replaced-holds-pulls-nothing`).
+    ///
+    /// It pulls those, in the order of apk's table of names, at the first
+    /// of the names each carries and provides
     /// (`installed/a-removal-waiting-on-removals-pulls-them-first`,
-    /// `installed/removals-a-removal-pulls-go-in-the-order-of-apk-s-table-of-names`,
-    /// `installed/a-package-installed-for-its-condition-goes-after-a-package-needing-its-condition`).
+    /// `installed/removals-a-removal-pulls-go-in-the-order-of-apk-s-table-of-names`),
+    /// and then the removals whose condition names it, where they can go.
+    /// A package pulled through such a name goes whatever holds it, after
+    /// every removal still waiting on it, each pulled in the same way, by
+    /// the name it needs the package through and then in the table's order
+    /// (`installed/a-pull-takes-what-needs-the-package-it-pulls`,
+    /// `installed/a-pull-takes-what-needs-the-package-it-pulls-by-name-first`,
+    /// `installed/a-removal-a-pull-reaches-goes-before-a-replacement-that-needed-it`),
+    /// and then the removals whose condition names it, where they can go.
     /// One needed through a name it provides at a version pulls nothing,
     /// and goes only where nothing waits on it already
     /// (`installed/a-package-freed-by-removals-goes-with-them-when-listed-after-them`);
@@ -680,33 +729,85 @@ impl<'a, 'f> Order<'a, 'f> {
         if !self.waiting(root) {
             return;
         }
-        // Each mark set below is cleared as its package leaves the stack.
-        let mut active = core::mem::take(&mut self.active);
-        let pulled = |order: &Self, at: usize| -> Vec<usize> {
-            if order.late(at) {
-                return Vec::new();
-            }
+        // The removals pulled through a name provided at no version, in the
+        // table's order, then those whose condition names it.
+        let dependents = |order: &Self, at: usize| -> Pulls {
             let mut list = order.dependents.get(at).cloned().unwrap_or_default();
             list.sort_by_key(|&(condition, other)| {
                 (condition, order.places.get(other).copied(), other)
             });
-            list.into_iter().map(|(_, other)| other).collect()
+            list.into_iter()
+                .map(|(condition, other)| {
+                    (
+                        if condition {
+                            Pull::Condition
+                        } else {
+                            Pull::Taken
+                        },
+                        other,
+                    )
+                })
+                .collect()
         };
+        let pullable = self
+            .dependents
+            .get(root)
+            .into_iter()
+            .flatten()
+            .filter(|&&(condition, other)| !condition && self.waiting(other))
+            .count();
+        if self
+            .pending
+            .get(root)
+            .is_some_and(|&pending| pending > pullable)
+        {
+            return;
+        }
+        let children = |order: &Self, at: usize, pull: Pull| -> Pulls {
+            match pull {
+                Pull::Root if order.late(at) => Vec::new(),
+                Pull::Root => dependents(order, at),
+                Pull::Taken => {
+                    let mut list: Vec<(usize, usize)> = order
+                        .waiting_on
+                        .get(at)
+                        .into_iter()
+                        .flatten()
+                        .copied()
+                        .collect();
+                    list.sort_by_key(|&(other, through)| {
+                        (through, order.places.get(other).copied(), other)
+                    });
+                    list.into_iter()
+                        .map(|(other, _)| (Pull::Taken, other))
+                        .chain(
+                            dependents(order, at)
+                                .into_iter()
+                                .filter(|&(pull, _)| pull == Pull::Condition),
+                        )
+                        .collect()
+                }
+                Pull::Condition => Vec::new(),
+            }
+        };
+        // Each mark set below is cleared as its package leaves the stack.
+        let mut active = core::mem::take(&mut self.active);
         if let Some(mark) = active.get_mut(root) {
             *mark = true;
         }
-        let mut stack: Vec<(usize, Vec<usize>, usize)> = vec![(root, pulled(self, root), 0)];
-        while let Some((at, next, step)) = stack.last_mut() {
-            let at = *at;
-            if let Some(&other) = next.get(*step) {
+        let mut stack: Vec<(usize, Pull, Pulls, usize)> =
+            vec![(root, Pull::Root, children(self, root, Pull::Root), 0)];
+        while let Some((at, pull, next, step)) = stack.last_mut() {
+            let (at, pull) = (*at, *pull);
+            if let Some(&(how, other)) = next.get(*step) {
                 *step = step.saturating_add(1);
                 if self.waiting(other)
                     && !displaced(other)
                     && let Some(mark) = active.get_mut(other)
                     && !core::mem::replace(mark, true)
                 {
-                    let next = pulled(self, other);
-                    stack.push((other, next, 0));
+                    let next = children(self, other, how);
+                    stack.push((other, how, next, 0));
                 }
                 continue;
             }
@@ -714,7 +815,11 @@ impl<'a, 'f> Order<'a, 'f> {
             if let Some(mark) = active.get_mut(at) {
                 *mark = false;
             }
-            if self.ready(at) {
+            let go = match pull {
+                Pull::Root | Pull::Condition => self.ready(at),
+                Pull::Taken => self.displaced_ready(at),
+            };
+            if go {
                 self.cascade(at, true, &[]);
             }
         }
@@ -732,18 +837,68 @@ impl<'a, 'f> Order<'a, 'f> {
     /// Each goes once nothing else waits on it; one that still waits stays
     /// for a later removal to free it. The walk passes over each package
     /// `skip` marks.
+    ///
+    /// Before each package goes, the removals whose condition names it that
+    /// can go then go, in the order of apk's table of names, each with the
+    /// removals that follow it in the same way
+    /// (`installed/a-package-freed-pulls-the-package-whose-condition-names-it`).
+    /// Each removal under way is a frame of an explicit stack, and one
+    /// pulling the packages whose condition names it is marked, so that two
+    /// conditions naming each other end.
     fn cascade(&mut self, root: usize, with_root: bool, skip: &[bool]) {
+        // Each frame: the packages to remove, in order, the next of them,
+        // and the frame's root, which goes whatever waits on it where
+        // `with_root`.
+        let mut frames: Vec<(Vec<usize>, usize, usize, bool)> =
+            vec![(self.followers(root, skip), 0, root, with_root)];
+        while let Some((order, next, root, with_root)) = frames.last_mut() {
+            let Some(&at) = order.get(*next) else {
+                frames.pop();
+                continue;
+            };
+            let go = if at == *root {
+                *with_root && self.waiting(at)
+            } else {
+                self.ready(at)
+            };
+            if !go {
+                *next = next.saturating_add(1);
+                continue;
+            }
+            if let Some(mark) = self.pulling.get_mut(at) {
+                *mark = true;
+            }
+            if let Some(holder) = self.condition_holder(at, skip) {
+                let order = self.followers(holder, skip);
+                frames.push((order, 0, holder, true));
+                continue;
+            }
+            *next = next.saturating_add(1);
+            if let Some(mark) = self.pulling.get_mut(at) {
+                *mark = false;
+            }
+            if let Some(removed) = self.removed.get_mut(at) {
+                *removed = true;
+            }
+            if let Some(&record) = self.installed.get(at) {
+                self.changes.push(Change::Remove(record));
+            }
+            self.free(at);
+        }
+    }
+
+    /// The installed package at `root` and the removals that would follow
+    /// it, in the order [`Order::cascade`] takes them, but for those `skip`
+    /// marks.
+    fn followers(&mut self, root: usize, skip: &[bool]) -> Vec<usize> {
         // A dependency's needs are walked last stated first, so that they
-        // go in the order stated; a condition's in the order stated, so that
-        // they go last stated first
-        // (`installed/a-package-installed-for-its-condition-goes-after-a-package-needing-its-condition`).
+        // go in the order stated; a condition's are not followed.
         let followed = |order: &Self, at: usize| -> Vec<usize> {
             let needs = order.needs.get(at).map(Vec::as_slice).unwrap_or_default();
-            let conditions = needs.iter().filter(|need| need.condition);
-            let dependencies = needs.iter().rev().filter(|need| !need.condition);
-            conditions
-                .chain(dependencies)
-                .filter(|need| need.follows)
+            needs
+                .iter()
+                .rev()
+                .filter(|need| !need.condition && need.follows)
                 .map(|need| need.of)
                 .collect()
         };
@@ -777,23 +932,27 @@ impl<'a, 'f> Order<'a, 'f> {
             }
         }
         self.seen = seen;
-        for at in left.into_iter().rev() {
-            let go = if at == root {
-                with_root && self.waiting(at)
-            } else {
-                self.ready(at)
-            };
-            if !go {
-                continue;
-            }
-            if let Some(removed) = self.removed.get_mut(at) {
-                *removed = true;
-            }
-            if let Some(&record) = self.installed.get(at) {
-                self.changes.push(Change::Remove(record));
-            }
-            self.free(at);
-        }
+        left.reverse();
+        left
+    }
+
+    /// The first, in the order of apk's table of names, of the removals
+    /// whose condition names the installed package at `at` that can go now
+    /// and is neither pulling its own nor marked by `skip`.
+    fn condition_holder(&self, at: usize, skip: &[bool]) -> Option<usize> {
+        self.dependents
+            .get(at)
+            .into_iter()
+            .flatten()
+            .filter(|&&(condition, _)| condition)
+            .map(|&(_, other)| other)
+            .filter(|&other| {
+                self.ready(other)
+                    && self.pulling.get(other) != Some(&true)
+                    && skip.get(other) != Some(&true)
+                    && self.held.get(other) != Some(&true)
+            })
+            .min_by_key(|&other| (self.places.get(other).copied(), other))
     }
 
     /// Removes the removals following the packages replaced of `freed`
@@ -813,7 +972,7 @@ impl<'a, 'f> Order<'a, 'f> {
     /// whose removal waits for it.
     fn free(&mut self, at: usize) {
         let needs = self.needs.get(at).cloned().unwrap_or_default();
-        for need in needs {
+        for need in needs.iter().filter(|need| !need.condition) {
             if let Some(count) = self.pending.get_mut(need.of) {
                 *count = count.saturating_sub(1);
             }

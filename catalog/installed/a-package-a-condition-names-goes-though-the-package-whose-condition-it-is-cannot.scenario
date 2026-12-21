@@ -1,9 +1,10 @@
 [statement]
 A package a removed package's condition names goes at its place in the
-database where that package cannot go then: `x`, left for last, has a
-condition on `b`, and apk removes `b` first. Where `x` can go, `b` waits
-for it
-(`a-package-installed-for-its-condition-goes-after-a-package-needing-its-condition`).
+database where that package cannot go then: a condition holds up
+nothing, and pulls its package only where that can go. `x`, left for
+last, has a condition on `b`, and apk removes `b` first. Where `x` can
+go, `b` pulls it first
+(`the-packages-a-removed-package-s-condition-names-go-in-the-database-s-order`).
 
 [repository]
 P:n

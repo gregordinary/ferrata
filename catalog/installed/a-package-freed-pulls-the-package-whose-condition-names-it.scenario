@@ -1,0 +1,35 @@
+[statement]
+A package another removal frees pulls, before it goes, the removals
+whose condition names it that can go, each with what follows it: `p`
+needs `t`; `x`'s condition names `t`, and `x` needs `u`. apk removes
+`p`, then `x` and `u`, which follows it, then `t`.
+
+[repository]
+P:n
+V:2
+
+[installed]
+P:p
+V:1
+D:t
+
+P:t
+V:1
+
+P:u
+V:1
+
+P:x
+V:1
+i:t
+D:u
+
+[request]
+n
+
+[answer apk-tools 3.0.10-r1]
+remove p 1
+remove x 1
+remove u 1
+remove t 1
+install n 2

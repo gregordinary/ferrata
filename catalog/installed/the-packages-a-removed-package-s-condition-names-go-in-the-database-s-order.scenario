@@ -1,8 +1,10 @@
 [statement]
-The packages only a removed package's condition names go after it in the
-order of the installed database, whatever order the condition states
-them in and the table of names puts them in: `x`'s condition names `a`,
-`c`, then `b`, and apk removes `x`, then `a`, `b`, `c`.
+The packages only a removed package's condition names go in the order of
+the installed database, whatever order the condition states them in and
+the table of names puts them in: a condition holds up nothing and is not
+followed, and each, at its place, pulls the package whose condition
+names it, where that can go. `x`'s condition names `a`, `c`, then `b`,
+and apk removes `x`, then `a`, `b`, `c`.
 
 [repository]
 P:n

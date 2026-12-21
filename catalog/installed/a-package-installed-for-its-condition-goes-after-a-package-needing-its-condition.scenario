@@ -1,13 +1,15 @@
 [statement]
 With every installed package removed, apk removes `feed`, which needs
-`lua` and `lua-expat`, before `lua5.4-expat`, which is installed for its
-condition on `lua5.4` and `lua-expat`, needed by nothing, and listed
-first: `lua5.4`, first in the database, pulls the removals waiting on it,
-those through a name it provides at no version (`feed`, through `lua`)
-before those through a condition (`lua5.4-expat`); `lua5.4-expat` frees
-the names its condition states, last stated first. Reduced from a layered request
-over Alpine v3.24 (`lua-feedparser`'s closure from v3.23 installed,
-`gvpe-openrc` asked), its root made consistent by hand.
+`lua` and `lua-expat`, then `lua5.4-expat`, which is installed for its
+condition on `lua5.4` and `lua-expat` and needed by nothing, then
+`lua-expat` and `lua5.4`: `lua5.4`, first in the database, pulls `feed`,
+which needs it through `lua`, a name it provides at no version;
+`lua-expat`, which `feed` frees, pulls `lua5.4-expat`, whose condition
+names it, before it goes
+(`a-package-freed-pulls-the-package-whose-condition-names-it`). Reduced
+from a layered request over Alpine v3.24 (`lua-feedparser`'s closure
+from v3.23 installed, `gvpe-openrc` asked), its root made consistent by
+hand.
 
 [repository]
 P:x

@@ -86,6 +86,22 @@ and in what way.
   v3.24 and v3.23, every name alone; over Alpine v3.24, 2,000 layered
   pairs and 2,000 whose root is installed from v3.23; and over 15,000
   generated repositories and requests.
+- An `install_if` condition no longer holds up the removal of a package
+  it names, nor is that package removed after it as one freed: before
+  any package is removed, the removed packages whose condition names it
+  by its own name are removed first, where they can go then. A condition
+  naming a name a package provides orders nothing. A removal pulls the
+  removals needing it through a name it provides at no version only where
+  it waits on nothing else, and a package so pulled is removed whatever
+  holds it, after every removal still waiting on it, each pulled in the
+  same way, those naming it by its own name first. Over Alpine v3.24, of
+  2,000 layered pairs whose root is installed from v3.23 and whose
+  request also upgrades the first name, 1 more comes in apk's order that
+  came in another, and 1,999 now agree with apk-tools 3.0.10. No other
+  answer measured changes: over Alpine v3.24 and v3.23, every name alone;
+  over Alpine v3.24, 2,000 layered pairs and 2,000 whose root is
+  installed from v3.23; and over 15,000 generated repositories and
+  requests.
 
 ### Fixed
 

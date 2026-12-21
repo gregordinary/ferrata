@@ -1,10 +1,13 @@
 [statement]
 A removal reached through a name provided at no version goes, though a
 package replaced needed it by name: `bb` provides `sh`, which `zsh`
-needs, and `g` 1 needs `zsh`. apk removes `zsh` and `bb` before it
-upgrades `g`, as it does with `zsh` listed first. With `bb` providing
-`sh` at a version, or `zsh` needing `bb` by name, it upgrades `g` first.
-Observed; the rule is not yet known.
+needs, and `g` 1 needs `zsh`. `bb`, at its place, pulls `zsh`, which
+goes whatever holds it, and apk removes `zsh` and `bb` before it
+upgrades `g`, as it does with `zsh` listed first and held at its own
+place. With `bb` providing `sh` at a version, `bb` pulls nothing, and
+with `zsh` needing `bb` by name, `bb` waits for it: apk upgrades `g`
+first. With `zsh`'s condition naming `bb`, `bb` goes first and `zsh`
+waits for `g`, since a condition pulls only a package that can go.
 
 [repository]
 P:g

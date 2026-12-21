@@ -426,15 +426,32 @@
 //!   (`installed/changes-in-the-order-of-the-walk-from-the-world`). A
 //!   removal waits for the packages needing it to be removed or replaced
 //!   (`installed/removals-wait-for-what-needs-them`,
-//!   `installed/a-removal-waits-for-every-package-that-needed-it`). At its
-//!   place in the database it has those needing it through a name it
-//!   provides at no version, then those needing it through a condition,
-//!   removed first, each in the order of apk's table of names (see "How
-//!   apk orders"), at the first of the names it carries and provides
+//!   `installed/a-removal-waits-for-every-package-that-needed-it`), but for
+//!   those whose condition names it: a condition holds up no removal and is
+//!   not followed, and orders nothing through a name its package provides
+//!   (`installed/a-package-a-condition-names-goes-though-the-package-whose-condition-it-is-cannot`,
+//!   `installed/a-condition-through-a-provided-name-orders-nothing`).
+//!   Before any removal goes, it has those whose condition names it by its
+//!   own name removed first, where they can go then, in the order of apk's
+//!   table of names (see "How apk orders"), at the first of the names each
+//!   carries and provides
+//!   (`installed/the-packages-a-removed-package-s-condition-names-go-in-the-database-s-order`,
+//!   `installed/a-package-freed-pulls-the-package-whose-condition-names-it`,
+//!   `installed/a-package-installed-for-its-condition-goes-after-a-package-needing-its-condition`).
+//!   At its place in the database, where it waits on nothing but those
+//!   needing it through a name it provides at no version, it has those
+//!   removed first, in the order of the table of names
 //!   (`installed/a-removal-waiting-on-removals-pulls-them-first`,
 //!   `installed/removals-a-removal-pulls-go-in-the-order-of-apk-s-table-of-names`,
-//!   `installed/a-package-installed-for-its-condition-goes-after-a-package-needing-its-condition`,
-//!   `installed/a-provider-at-no-version-goes-after-the-first-removals`).
+//!   `installed/a-provider-at-no-version-goes-after-the-first-removals`,
+//!   `installed/a-removal-waiting-on-one-needing-it-by-name-pulls-nothing`,
+//!   `installed/a-removal-a-package-replaced-holds-pulls-nothing`); each
+//!   goes whatever holds it, after every removal still waiting on it, each
+//!   pulled in the same way, by the name it needs the package through and
+//!   then in the table's order
+//!   (`installed/a-pull-takes-what-needs-the-package-it-pulls`,
+//!   `installed/a-pull-takes-what-needs-the-package-it-pulls-by-name-first`,
+//!   `installed/a-removal-a-pull-reaches-goes-before-a-replacement-that-needed-it`).
 //!   One needing it by the name it carries is followed by it at once, or
 //!   for a package replaced, once the walk has placed what placing it led
 //!   to (`installed/a-package-replaced-frees-what-it-needed`,
@@ -471,8 +488,8 @@
 //!   (`installed/a-package-named-twice-is-needed-where-it-is-named-last`,
 //!   `installed/a-package-named-through-a-provided-name-is-needed-where-its-own-name-is`).
 //!   A package replaced holds up no removal of a provider at no version,
-//!   nor of one whose name another provides now, nor of one its condition
-//!   names
+//!   nor of one whose name another provides now, nor through its
+//!   condition
 //!   (`installed/a-provider-at-no-version-is-removed-before-a-replacement-of-what-needed-it`,
 //!   `installed/a-provider-replaced-for-a-package-replaced-is-removed-first`,
 //!   `installed/a-package-a-replaced-package-s-condition-names-is-removed-first`).
@@ -694,20 +711,6 @@
 //!   It does not pass over a requested installed package's dependency for
 //!   its condition, and refuses
 //!   (`installed/a-requested-installed-package-s-dependency-is-not-passed-over-for-its-condition`).
-//! - **The order of removals, through conditions and pulls.** apk removes
-//!   the packages only a removed package's condition names after it in the
-//!   order of the installed database, where ferrata takes them in the
-//!   reverse of the order the condition states them in
-//!   (`installed/the-packages-a-removed-package-s-condition-names-go-in-the-database-s-order`).
-//!   It removes a package a condition names at its own place where the
-//!   package whose condition it is cannot go then, where ferrata waits for
-//!   that package
-//!   (`installed/a-package-a-condition-names-goes-though-the-package-whose-condition-it-is-cannot`).
-//!   And it removes a package a removal reaches through a name provided at
-//!   no version before a package replaced that needed it by name, where
-//!   ferrata waits for the replacement
-//!   (`installed/a-removal-a-pull-reaches-goes-before-a-replacement-that-needed-it`,
-//!   `reduced/git-zsh-completion-s-upgrade-removes-zsh-first-for-busybox-binsh`).
 //! - **Providers of a name at no version, in real repositories.** Reduced
 //!   from Alpine and postmarketOS releases: the provider of
 //!   `dbus:org.freedesktop.Secrets` apk installs, alone or beside another
