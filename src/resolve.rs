@@ -275,6 +275,11 @@
 //!   `install-if/a-package-whose-condition-two-requested-packages-complete-waits-for-the-decision-of-its-name`,
 //!   `install-if/a-package-whose-condition-holds-is-installed-where-the-choices-chose-it-for-its-name`,
 //!   `install-if/a-package-whose-condition-holds-is-installed-where-no-other-candidate-apk-would-choose-is-left`).
+//!   Where the request reaches its own name through dependencies and
+//!   another candidate ranks above it, the preliminary choices leave the
+//!   name to its own choice, so it waits there too, though the name is
+//!   required only after the condition came to hold
+//!   (`install-if/a-package-whose-condition-holds-is-not-installed-for-a-name-required-after`).
 //!   Installed so, it answers each name it provides at no version, unless
 //!   packages only provide that name, none of them with a priority, it is
 //!   required already, no requirement on the package's own name is
@@ -677,9 +682,7 @@
 //!   preliminary choice is another package
 //!   (`decision-order/a-name-a-package-installed-provides-at-no-version-is-still-decided-for-its-choice`).
 //!   A package whose condition holds waits for the decision of a name it
-//!   carries that is required only after the condition came to hold
-//!   (`install-if/a-package-whose-condition-holds-is-not-installed-for-a-name-required-after`),
-//!   and of a name it provides at a version
+//!   provides at a version
 //!   (`install-if/a-package-whose-condition-holds-waits-for-the-decision-of-a-name-it-provides`).
 //! - **Choices steered by names decided later.** apk follows these, and
 //!   ferrata does not:

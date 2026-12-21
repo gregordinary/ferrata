@@ -25,6 +25,13 @@
 //!   its own condition (`install-if/a-package-does-not-complete-its-own-condition`),
 //!   and one whose condition forbids a name it holds is never chosen
 //!   (`install-if/a-condition-forbidding-the-package-s-own-name-never-holds`).
+//!   Nor is one whose own name the request or the world reaches through
+//!   dependency entries alone, every candidate's, where another candidate
+//!   ranks above it: that name's choice is left to it
+//!   (`install-if/a-package-whose-condition-holds-is-not-installed-for-a-name-required-after`,
+//!   `install-if/a-package-whose-condition-holds-is-not-installed-for-a-name-a-package-it-completes-requires`,
+//!   `install-if/a-package-whose-condition-two-packages-complete-is-not-installed-for-a-name-required-after`).
+//!   The walk this asks of counts against the choices' budget.
 //! - **A choice overrides** the earlier choices it contradicts: one its `!`
 //!   entry forbids falls to that name's next candidate; one that cannot be
 //!   installed beside any candidate of a dependency of it gives way to the
@@ -177,11 +184,17 @@ pub(super) fn preliminary(
         .filter_map(|entry| universe.id(entry.name()))
         .collect();
     let mut left = budget(universe.package_count());
+    let Some((by_dependency, work)) = by_dependency(universe, requested.keys().copied(), left)
+    else {
+        return Preliminary::default();
+    };
+    left = left.saturating_sub(work);
     let mut counting: Option<BTreeSet<Step>> = None;
     for _ in 0..PASSES {
         let mut pass = Pass {
             requested: &requested,
             asked: &asked,
+            by_dependency: &by_dependency,
             choices: Choices::new(universe, open, left),
             counting: counting.as_ref(),
             steering: BTreeSet::new(),
@@ -261,6 +274,9 @@ struct Pass<'u, 'a, 'o, 'c> {
     requested: &'c BTreeMap<NameId, &'c Dependency>,
     /// The names the request itself names, the world's aside.
     asked: &'c BTreeSet<NameId>,
+    /// The names the request and the world reach through dependency
+    /// entries alone (see [`by_dependency`]).
+    by_dependency: &'c BTreeSet<NameId>,
     choices: Choices<'u, 'a, 'o>,
     /// The steps the pass before reached; none on the first pass, which
     /// counts every step.
@@ -367,6 +383,14 @@ impl Pass<'_, '_, '_, '_> {
             || !choices.holds(package)?
             || !choices.fits(package)?
         {
+            return Ok(false);
+        }
+        // A package the request reaches by its own name through dependency
+        // entries, which is not the best candidate for it, is left to that
+        // name's choice
+        // (`install-if/a-package-whose-condition-holds-is-not-installed-for-a-name-required-after`).
+        let own = choices.universe.package(package).name;
+        if self.by_dependency.contains(&own) && choices.ranked(own)?.first() != Some(&package) {
             return Ok(false);
         }
         choices.insert(step, package)?;
@@ -1236,4 +1260,37 @@ enum Index {
     Held,
     Provided,
     Forbidding,
+}
+
+/// The names `roots` reach through dependency entries alone, every
+/// candidate's, and not through a condition, with the work it took: each
+/// package and entry looked at. None where that passes `left`.
+fn by_dependency(
+    universe: &Universe<'_>,
+    roots: impl IntoIterator<Item = NameId>,
+    left: usize,
+) -> Option<(BTreeSet<NameId>, usize)> {
+    let mut work: usize = 0;
+    let mut reached: BTreeSet<NameId> = BTreeSet::new();
+    let mut stack: Vec<NameId> = Vec::new();
+    for root in roots {
+        if reached.insert(root) {
+            stack.push(root);
+        }
+    }
+    while let Some(name) = stack.pop() {
+        for &(package, _) in &universe.name(name).providers {
+            let depends = &universe.package(package).depends;
+            work = work.checked_add(depends.len().saturating_add(1))?;
+            if work > left {
+                return None;
+            }
+            for &(needed, _) in depends {
+                if reached.insert(needed) {
+                    stack.push(needed);
+                }
+            }
+        }
+    }
+    Some((reached, work))
 }

@@ -1,0 +1,34 @@
+[statement]
+As
+`a-package-whose-condition-holds-is-not-installed-for-a-name-required-after`,
+through one package: `a`, requested, needs `y` and then `z`; `y` 1
+completes the condition of `b` 2, and `z` needs `b`, of which `b` 3 is
+offered too. apk takes `b` 3.
+
+[repository]
+P:b
+V:3
+
+P:b
+V:2
+i:y
+
+P:a
+V:3
+D:y z
+
+P:y
+V:1
+
+P:z
+V:1
+D:b
+
+[request]
+a
+
+[answer apk-tools 3.0.10-r1]
+install y 1
+install b 3
+install z 1
+install a 3

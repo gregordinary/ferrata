@@ -152,6 +152,15 @@ and in what way.
   upgrades the first name. Of 15,000 generated repositories and
   requests, 229 are answered otherwise than apk-tools 3.0.10 answers
   them, where 243 were.
+- A package whose `install_if` condition holds is no longer installed for
+  a name of its own that something the request leads to requires only
+  later, where another candidate for the name ranks above it: the name
+  is decided among its candidates, as apk decides it. No answer over
+  Alpine measured changes: over Alpine v3.24 and v3.23, every name
+  alone; over Alpine v3.24, 2,000 layered pairs, 2,000 whose root is
+  installed from v3.23, and 2,000 such pairs whose request also upgrades
+  the first name. Of 15,000 generated repositories and requests, 228 are
+  answered otherwise than apk-tools 3.0.10 answers them, where 229 were.
 
 ### Fixed
 

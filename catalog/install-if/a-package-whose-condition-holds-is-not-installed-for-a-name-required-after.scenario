@@ -1,5 +1,7 @@
 [statement]
-Observed; the rule is not yet known. `a` and `z` are requested, each
+A package whose condition holds is not installed for a name of its own
+that something the request leads to requires only later, where another
+candidate for the name ranks above it: `a` and `z` are requested, each
 with one candidate, and `z` needs `b`; `a` 3 completes the condition of
 `b` 2, and `b` 3 is offered too. apk takes `b` 3, though `b` is required
 only once `z` is installed. Contrast
