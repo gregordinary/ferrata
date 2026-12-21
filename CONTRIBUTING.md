@@ -250,19 +250,29 @@ module's known differences until ferrata follows it.
   makes it safe. Tests are exempt.
 - **Bounded work.** Nothing recurses on the structure of its input: a walk
   that follows dependencies keeps an explicit stack, since a closure can be
-  thousands of packages deep. Reading is linear in its input. The solver
-  searches nothing. Its preliminary choices count their work, each
-  package, name and entry they look at, against a budget quadratic in the
-  records, and end where they spend it, as choices that do not settle end.
-  A change to them counts the work it adds, so that the count bounds their
-  time; the budget is sized so that no request measured comes near it. The
-  decisions it makes after its preliminary choices
-  cost at most time quadratic in the records: it comes to each name and
-  each turn a bounded number of times, and what it does for each, and for
-  each requirement it applies and each package it installs or rules out,
-  costs at most time linear in the records over a resolution. A question
-  asked again at each step keeps what its last answer settled, rather
-  than looking through the records afresh.
+  thousands of packages deep. Reading is linear in its input. A
+  resolution, its install order and its changes over an installed set
+  cost at most time quadratic in the records, with the logarithm of the
+  maps they keep; an explanation, time linear in them.
+  - The solver searches nothing. Its preliminary choices count their
+    work, each package, name and entry they look at, against a budget of
+    `8 * (records + 128)^2`, and end where they spend it, as choices that
+    do not settle end. A change to them counts the work it adds, so that
+    the count bounds their time; the budget is sized so that no request
+    measured comes within a tenth of it. The decisions the solver makes
+    after its preliminary choices come to each name and each turn a
+    bounded number of times, and what it does for each, and for each
+    requirement it applies and each package it installs or rules out,
+    costs at most time linear in the records over a resolution.
+  - The install order follows apk's rule, which has each package placed
+    read each package whose condition names a name it provides; the walk
+    keeps, for each condition entry, how far through a name's packages it
+    has looked, so that it reads each once.
+  - The changes walk each removal's waits and needs at most once for each
+    removal or replacement that could free it.
+
+  A question asked again at each step keeps what its last answer settled,
+  rather than looking through the records afresh.
 - **Deterministic answers.** A resolution is a function of its inputs' content
   and of nothing else. Collections keyed by name are `BTreeMap` and
   `BTreeSet`, whose iteration order is a property of the data. Every list the
