@@ -98,6 +98,7 @@ pub fn gzip(data: &[u8]) -> Vec<u8> {
         stream.extend_from_slice(block);
     }
     stream.extend_from_slice(&crc32(data).to_le_bytes());
+    // The length modulo 2^32, as RFC 1952 has the trailer hold it.
     stream.extend_from_slice(&(data.len() as u32).to_le_bytes());
     stream
 }
