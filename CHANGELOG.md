@@ -113,6 +113,13 @@ and in what way.
   v3.23, and 2,000 such pairs whose request also upgrades the first name.
   Of 15,000 generated repositories and requests, 267 are answered
   otherwise than apk-tools 3.0.10 answers them, where 276 were.
+- A package whose `install_if` condition a placement completes is no
+  longer walked there where a `!` entry of the condition names a package
+  the request's dependencies lead to, though the walk has not reached it
+  yet. No answer measured changes: over Alpine v3.24 and v3.23, every name
+  alone; over Alpine v3.24, 2,000 layered pairs, 2,000 whose root is
+  installed from v3.23, and 2,000 such pairs whose request also upgrades
+  the first name; and over 15,000 generated repositories and requests.
 
 ### Fixed
 

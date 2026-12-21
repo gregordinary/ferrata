@@ -22,11 +22,12 @@
 //!   answering each is walked next, before the walk goes on, where it has
 //!   no condition or each entry of its condition but its `!` entries is
 //!   answered by a package the walk has reached, placed or being walked,
-//!   and no `!` entry is. Which package: where the package whose condition
-//!   the placement answers is not in the set, the first answering the name
-//!   that may be walked; where it is in the set and not reached, the first
-//!   such that its condition does not name; where it is being walked or
-//!   placed, none.
+//!   and no `!` entry by such a package or one the request's entries lead
+//!   to through dependency entries, reached or not. Which package: where
+//!   the package whose condition the placement answers is not in the set,
+//!   the first answering the name that may be walked; where it is in the
+//!   set and not reached, the first such that its condition does not name;
+//!   where it is being walked or placed, none.
 //! - **The rest.** Packages nothing reaches are walked after, in the order
 //!   given, each after what its dependencies lead to.
 //!
@@ -101,6 +102,7 @@ pub(super) fn placements<'a>(
         conflicts: Vec::new(),
         reached_candidates: vec![Vec::new(); universe.name_count()],
         looked: vec![Vec::new(); universe.package_count()],
+        requested: requested(&universe, request),
         named: BTreeMap::new(),
         provides_named: BTreeMap::new(),
     };
@@ -217,6 +219,9 @@ struct Walk<'u, 'a, 'r> {
     /// For each package of the set, what [`Walk::reached`] has found of
     /// each entry of its condition, made when first asked.
     looked: Vec<Vec<Looked>>,
+    /// For each package of the set, whether the request's entries lead to
+    /// it through dependency entries, by any candidate they admit.
+    requested: Vec<bool>,
     /// The names each package of `repositories` names in its condition,
     /// but in its `!` entries, made when first asked.
     named: BTreeMap<PackageId, BTreeSet<&'r [u8]>>,
@@ -228,11 +233,14 @@ struct Walk<'u, 'a, 'r> {
 
 /// What the walk has found of one entry of a condition: how many of the
 /// packages reached that are candidates for its name it has looked at, and
-/// whether one of them answers it (for a `!` entry, is one it forbids).
+/// whether one of them answers it (for a `!` entry, is one it forbids); and
+/// for a `!` entry, whether the packages the request leads to have been
+/// looked through, `found` covering them too.
 #[derive(Debug, Clone, Copy, Default)]
 struct Looked {
     seen: usize,
     found: bool,
+    judged: bool,
 }
 
 impl Walk<'_, '_, '_> {
@@ -441,9 +449,12 @@ impl Walk<'_, '_, '_> {
     }
 
     /// Whether each entry of `package`'s condition but its `!` entries is
-    /// answered by a package the walk has reached, and no `!` entry by one
-    /// other than `package`
-    /// (`install-order/a-condition-a-package-reached-forbids-is-not-walked-there`).
+    /// answered by a package the walk has reached, and no `!` entry by
+    /// such a package or one the request's entries lead to, reached or
+    /// not, other than `package`
+    /// (`install-order/a-condition-a-package-reached-forbids-is-not-walked-there`,
+    /// `install-order/a-condition-forbidding-a-package-to-come-keeps-its-package-from-the-walk`,
+    /// `install-order/a-condition-s-negated-entry-naming-the-package-s-own-dependency-does-not-keep-it-from-the-walk`).
     fn reached(&mut self, package: PackageId) -> bool {
         let universe = self.universe;
         let condition = &universe.package(package).condition;
@@ -455,7 +466,9 @@ impl Walk<'_, '_, '_> {
         }
         // What has been found of each entry stays found: the packages
         // reached only grow, so only those reached since it was last asked
-        // are looked at.
+        // are looked at. What the request leads to does not change as the
+        // walk goes, so a `!` entry looks through it once.
+        let requested = &self.requested;
         let mut found = |at: usize, name: NameId, entry: &Dependency| {
             let (Some(slot), Some(reached)) = (
                 looked.get_mut(at),
@@ -463,6 +476,12 @@ impl Walk<'_, '_, '_> {
             ) else {
                 return false;
             };
+            if entry.is_conflict() && !slot.judged {
+                slot.judged = true;
+                slot.found = universe.admitted(name, Some(entry)).any(|(other, _)| {
+                    other != package && requested.get(other.index()).copied().unwrap_or(false)
+                });
+            }
             while !slot.found
                 && let Some(&(other, version)) = reached.get(slot.seen)
             {
@@ -509,4 +528,36 @@ fn leads<'u>(
     universe
         .admitted(name, (!entry.is_conflict()).then_some(entry))
         .map(|(package, _)| package)
+}
+
+/// For each package of the set, whether the request's entries lead to it
+/// through dependency entries, each entry to every candidate it admits.
+fn requested(universe: &Universe<'_>, request: &Request) -> Vec<bool> {
+    let mut requested = vec![false; universe.package_count()];
+    let mut stack: Vec<PackageId> = Vec::new();
+    let mut follow = |entry: &Dependency, stack: &mut Vec<PackageId>| {
+        if entry.is_conflict() {
+            return;
+        }
+        let Some(name) = universe.id(entry.name()) else {
+            return;
+        };
+        for package in leads(universe, name, entry) {
+            if let Some(slot) = requested.get_mut(package.index())
+                && !*slot
+            {
+                *slot = true;
+                stack.push(package);
+            }
+        }
+    };
+    for entry in request.entries() {
+        follow(entry, &mut stack);
+    }
+    while let Some(package) = stack.pop() {
+        for entry in universe.package(package).record.depends() {
+            follow(entry, &mut stack);
+        }
+    }
+    requested
 }

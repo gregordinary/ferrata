@@ -566,10 +566,14 @@
 //!   (`install-order/install-if-inside-the-walk`,
 //!   `install-order/install-if-with-its-own-dependencies`), once every
 //!   package its condition names but by a `!` entry has been reached,
-//!   placed or still being walked, and none it names by a `!` entry
+//!   placed or still being walked, and none it names by a `!` entry has
+//!   been, nor is one the request's dependencies lead to, reached or not
 //!   (`install-order/install-if-placed-while-its-condition-is-being-walked`,
 //!   `install-order/a-package-whose-condition-is-not-reached-waits`,
-//!   `install-order/a-condition-a-package-reached-forbids-is-not-walked-there`). A
+//!   `install-order/a-condition-a-package-reached-forbids-is-not-walked-there`,
+//!   `install-order/a-condition-forbidding-a-package-to-come-keeps-its-package-from-the-walk`,
+//!   `install-order/a-condition-forbidding-a-package-the-request-names-keeps-its-package-from-the-walk`,
+//!   `install-order/a-condition-s-negated-entry-naming-the-package-s-own-dependency-does-not-keep-it-from-the-walk`). A
 //!   `!` entry of a condition triggers its package too, when the package
 //!   placed is one it does not forbid
 //!   (`install-order/install-if-a-negated-entry-the-package-placed-escapes-triggers`,
@@ -648,9 +652,6 @@
 //!   A package whose condition holds waits for the decision of a name it is
 //!   a candidate for
 //!   (`install-if/a-package-whose-condition-holds-waits-for-the-decision-of-a-name-it-is-a-candidate-for`).
-//!   A condition forbidding a package placed later still keeps its package
-//!   from the walk until something needing it reaches it
-//!   (`install-order/a-condition-forbidding-a-package-to-come-keeps-its-package-from-the-walk`).
 //! - **Choices steered by names decided later.** apk follows these, and
 //!   ferrata does not:
 //!   - a requested name some package carries is decided before a name a

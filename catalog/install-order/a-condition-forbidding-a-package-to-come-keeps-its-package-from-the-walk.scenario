@@ -1,9 +1,10 @@
 [statement]
 As `a-condition-a-package-reached-forbids-is-not-walked-there`, with the
-package the condition forbids placed only later: placing `pa` would
-trigger `plug`, whose condition is `pa !pw`, and `pw` comes last, but apk
-still places `plug` only where `need` reaches it, after `x` and `y`.
-Observed; the rule is not yet known.
+package the condition forbids placed only later: a `!` entry is judged
+against every package installed, whether the walk has reached it or not.
+Placing `pa` would trigger `plug`, whose condition is `pa !pw`, and `pw`
+comes last, but apk still places `plug` only where `need` reaches it,
+after `x` and `y`.
 
 [repository]
 P:app

@@ -1,0 +1,33 @@
+[statement]
+A `!` entry of a condition is judged against what the walk has reached
+and what the request's dependencies lead to, not against what only the
+package itself brings: `e`, installed for its condition `base !dd`,
+needs `docs`, which provides `dd`. apk walks `e` where placing `base`
+triggers it, `docs` before it, ahead of `top`
+(`a-condition-forbidding-a-package-to-come-keeps-its-package-from-the-walk`).
+
+[repository]
+P:top
+V:1
+D:base
+
+P:base
+V:1
+
+P:docs
+V:1
+p:dd
+
+P:e
+V:1
+D:docs
+i:base !dd
+
+[request]
+top
+
+[answer apk-tools 3.0.10-r1]
+install base 1
+install docs 1
+install e 1
+install top 1
