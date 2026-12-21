@@ -3341,3 +3341,116 @@ impl<'s, 'u, 'a: 'r, 'r> Notes<'s, 'u, 'a, 'r> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use alloc::collections::BTreeMap;
+    use alloc::vec::Vec;
+
+    use super::*;
+    use crate::Dialect;
+    use crate::index::{Located, read};
+
+    /// The records of an index's text, each stating its own identity.
+    fn records(text: &str) -> Vec<Record> {
+        read(Dialect::V3_0, text)
+            .map(|item| item.map(Located::into_record))
+            .collect::<Result<_, _>>()
+            .unwrap()
+    }
+
+    /// Adds `records` to `universe` in order, each a package of its own.
+    fn packages<'a>(universe: &mut Universe<'a>, records: &'a [Record]) -> Vec<PackageId> {
+        records
+            .iter()
+            .map(|record| universe.add(record).unwrap())
+            .collect()
+    }
+
+    /// The dependencies of `candidates`, by the name each names, as
+    /// [`Solve::tied`] gathers them.
+    fn entries<'a>(
+        universe: &Universe<'a>,
+        candidates: &[PackageId],
+    ) -> BTreeMap<NameId, Vec<(PackageId, &'a Dependency)>> {
+        let mut entries: BTreeMap<NameId, Vec<(PackageId, &'a Dependency)>> = BTreeMap::new();
+        for &candidate in candidates {
+            for &(needed, entry) in &universe.package(candidate).depends {
+                entries.entry(needed).or_default().push((candidate, entry));
+            }
+        }
+        entries
+    }
+
+    #[test]
+    fn a_package_is_wanted_by_a_candidate_other_than_itself() {
+        let records = records(
+            "C:Q1aaaaaaaaaaaaaaaaaaaaaaaaaaa=\nP:p\nV:1\np:n\nD:n\n\n\
+             C:Q1bbbbbbbbbbbbbbbbbbbbbbbbbbb=\nP:q\nV:1\nD:n\n\n\
+             C:Q1ccccccccccccccccccccccccccc=\nP:s\nV:1\np:m=1\nD:m\n\n",
+        );
+        let mut universe = Universe::default();
+        let [p, q, s] = packages(&mut universe, &records)[..] else {
+            panic!("three packages");
+        };
+        // `p` provides `n` at no version, and its own dependency on `n`
+        // comes first; `q`'s dependency on `n` wants it all the same.
+        let both = entries(&universe, &[p, q]);
+        assert!(Wanted::new(&universe, &both).wants(p));
+        let alone = entries(&universe, &[p]);
+        assert!(!Wanted::new(&universe, &alone).wants(p));
+        // `s` provides `m` at a version and depends on it: its own
+        // dependency does not want it.
+        let itself = entries(&universe, &[s]);
+        assert!(!Wanted::new(&universe, &itself).wants(s));
+    }
+
+    #[test]
+    fn a_dependency_counts_down_the_packages_ruled_out_since_it_was_counted() {
+        let records = records(
+            "C:Q1aaaaaaaaaaaaaaaaaaaaaaaaaaa=\nP:d\nV:1\nD:v\n\n\
+             C:Q1bbbbbbbbbbbbbbbbbbbbbbbbbbb=\nP:u\nV:1\np:v=1\n\n\
+             C:Q1ccccccccccccccccccccccccccc=\nP:t\nV:1\np:v=2\n\n",
+        );
+        let mut universe = Universe::default();
+        let [d, u, t] = packages(&mut universe, &records)[..] else {
+            panic!("three packages");
+        };
+        let v = universe.id("v").unwrap();
+        let &(_, entry) = universe.package(d).depends.first().unwrap();
+        let mut solve = Solve::new(&universe);
+        assert_eq!(solve.admitted_left(d, 0, v, entry), 2);
+        solve.rule_out(u, Ruling::Held(v, t));
+        assert_eq!(solve.admitted_left(d, 0, v, entry), 1);
+        assert_eq!(solve.admitted_left(d, 0, v, entry), 1);
+    }
+
+    #[test]
+    fn a_conflict_forbids_every_candidate_left_that_apk_would_choose() {
+        let records = records(
+            "C:Q1aaaaaaaaaaaaaaaaaaaaaaaaaaa=\nP:z\nV:1\nD:!w<2\n\n\
+             C:Q1bbbbbbbbbbbbbbbbbbbbbbbbbbb=\nP:a\nV:1\np:w=1\n\n\
+             C:Q1ccccccccccccccccccccccccccc=\nP:b\nV:1\np:w\n\n\
+             C:Q1ddddddddddddddddddddddddddd=\nP:c\nV:1\np:w=3\n\n",
+        );
+        let mut universe = Universe::default();
+        let [z, a, b, c] = packages(&mut universe, &records)[..] else {
+            panic!("four packages");
+        };
+        let w = universe.id("w").unwrap();
+        let &(_, entry) = universe.package(z).conflicts.first().unwrap();
+        let mut solve = Solve::new(&universe);
+        // `c` is a candidate apk would choose that `!w<2` leaves; `b`,
+        // at no version without a priority, is not one apk would choose.
+        assert!(solve.choosable_left(w));
+        assert!(!solve.forbids_every_choosable(z, 0, w, entry));
+        // Once `c` is ruled out, `a` is the only one left, and forbidden.
+        solve.rule_out(c, Ruling::Held(w, a));
+        assert!(solve.choosable_left(w));
+        assert!(solve.forbids_every_choosable(z, 0, w, entry));
+        // Once `a` is ruled out too, none is left.
+        solve.rule_out(a, Ruling::Held(w, c));
+        assert!(!solve.choosable_left(w));
+        assert!(solve.fate(b) == Fate::Open);
+    }
+}
