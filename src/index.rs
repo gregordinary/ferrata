@@ -45,6 +45,11 @@
 //! - A record ends at a blank line only once it has a `P:` field, an empty
 //!   one included. Before then, its fields carry into the record after the
 //!   blank line, and at the end of the text they are dropped.
+//! - A record whose last line ends the text without a line feed is dropped
+//!   too, though it has a `P:` field, and nothing about it is judged: not a
+//!   missing version or identity checksum, nor its name, so it is no
+//!   [malformed](Records::malformed) record either. A last line of fewer
+//!   than two bytes is a blank line, and the record before it is read.
 //! - The identity checksum is judged when the record ends, by its last
 //!   `C:`.
 //! - A version outside the grammar is kept, and ordered as the
@@ -282,6 +287,17 @@ impl<'a> Records<'a> {
                 }
                 builder.field(letter, value, last_line);
             }
+            // A record whose last line ends the text without a line feed is
+            // dropped, as fields no `P:` ends are, and nothing about it is
+            // judged (`a_record_ending_the_text_without_a_line_feed_is_not_read`).
+            if !self
+                .text
+                .get(start..end)
+                .unwrap_or_default()
+                .ends_with(b"\n")
+            {
+                return None;
+            }
             // An index's record whose name apk does not load is passed over
             // before anything else about it is judged.
             if !self.installed
@@ -402,11 +418,10 @@ impl Located {
     }
 
     /// The bytes of the text the record was read from: its first line
-    /// through its last, with that line's line feed where it has one. An
-    /// installed record's file lines are within it, and so are the fields
-    /// before it that had no name to end them, with the blank lines
-    /// between. A record passed over for its name is within no record's
-    /// span.
+    /// through its last, with that line's line feed. An installed record's
+    /// file lines are within it, and so are the fields before it that had
+    /// no name to end them, with the blank lines between. A record passed
+    /// over for its name is within no record's span.
     pub fn span(&self) -> Range<usize> {
         self.span.clone()
     }

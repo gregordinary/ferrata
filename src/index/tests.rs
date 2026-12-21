@@ -83,7 +83,7 @@ fn a_record_reads_its_fields() {
 
 #[test]
 fn records_are_separated_by_blank_lines_and_located() {
-    let text = format!("\n{A}\nP:one\nV:1\n\n\n{B}\nP:two\nV:2");
+    let text = format!("\n{A}\nP:one\nV:1\n\n\n{B}\nP:two\nV:2\n");
     let located: Vec<Located> = read(Dialect::V3_0, &text).map(Result::unwrap).collect();
     assert_eq!(located.len(), 2);
     assert_eq!(located[0].line(), 2);
@@ -92,17 +92,12 @@ fn records_are_separated_by_blank_lines_and_located() {
         let span = &text[item.span()];
         assert!(span.starts_with("C:"), "{span:?}");
         assert!(!span.contains("\n\n"), "{span:?}");
-        // Read alone, the span is the record again.
+        // Read alone, the span is the record again, and it writes back as
+        // its span.
         assert_eq!(record(span), *item.record());
+        assert_eq!(item.record().to_string(), span);
     }
-    // The last record has no line feed, and its span ends with the text.
-    // Written back, its last line gains one.
     assert_eq!(located[1].span().end, text.len());
-    assert_eq!(located[0].record().to_string(), &text[located[0].span()]);
-    assert_eq!(
-        located[1].record().to_string(),
-        format!("{}\n", &text[located[1].span()])
-    );
 }
 
 #[test]
@@ -503,19 +498,13 @@ fn a_name_that_is_not_utf8_is_read_byte_for_byte() {
     assert_eq!(provided, [&b"y\xc3"[..], b"z\xc0\xaf"]);
     assert_eq!(names(b.install_if()), [&b"a\xff"[..]]);
     assert!(b.flaws().is_empty());
-    // Each record writes back as the bytes it was read from, the last
-    // gaining a line feed.
+    // Each record writes back as the bytes it was read from.
     let index = read(Dialect::V3_0, text);
     for located in index
         .chain(read_installed(Dialect::V3_0, text))
         .map(Result::unwrap)
     {
-        let span = &text[located.span()];
-        let written = located.record().as_bytes();
-        assert_eq!(
-            written.strip_suffix(b"\n"),
-            span.strip_suffix(b"\n").or(Some(span))
-        );
+        assert_eq!(located.record().as_bytes(), &text[located.span()]);
     }
 }
 
@@ -844,6 +833,54 @@ fn a_line_of_one_byte_is_a_blank_line() {
     assert_eq!((error.kind(), error.line()), (ReadErrorKind::NoVersion, 2));
     let (_, error) = until_error(&format!("{A}\nP:app\nxy\nV:1\n"));
     assert_eq!((error.kind(), error.line()), (ReadErrorKind::NotAField, 3));
+}
+
+// apk.static 3.0.11 and 3.0.13 load no record whose last line ends the text
+// without a line feed, from an index or an installed database, whatever
+// field the line holds, a file line included. They judge nothing about it:
+// not a missing version or identity checksum, nor its name, which they count
+// among no malformed packages. A last line of one byte is a blank line, and
+// the record before it loads; a last line of two bytes or more that is not a
+// field is an error.
+
+#[test]
+fn a_record_ending_the_text_without_a_line_feed_is_not_read() {
+    let one = format!("{A}\nP:one\nV:1\n\n");
+    for last in [
+        format!("{B}\nP:two\nV:1"),
+        format!("{B}\nV:1\nP:two"),
+        format!("P:two\nV:1\n{B}"),
+        format!("{B}\nP:two\nV:1\nD:missing"),
+        format!("{B}\nP:two\nV:1\nT:"),
+        format!("{B}\nP:two\nV:1\nx:y"),
+        format!("{B}\nV:1\n\nP:two"),
+        // Nothing about it is judged.
+        format!("{B}\nP:two\nT:x"),
+        "P:two\nV:1\nT:x".to_string(),
+        "C:xyz\nP:two\nV:1\nT:x".to_string(),
+        format!("{B}\nP:a/b\nV:1\nT:x"),
+    ] {
+        let text = format!("{one}{last}");
+        let (names, malformed) = loaded(text.as_bytes());
+        assert_eq!(names, [b"one"], "{last:?}");
+        assert_eq!(malformed, 0, "{last:?}");
+        assert_eq!(installed(text.as_bytes()).len(), 1, "{last:?}");
+    }
+    assert!(installed(format!("{A}\nP:inst\nV:1\nF:usr\nR:f").as_bytes()).is_empty());
+    // A last line of one byte is a blank line: the record before it is read,
+    // and judged.
+    for byte in ["x", "\r", " "] {
+        let text = format!("{one}{B}\nP:two\nV:1\n{byte}");
+        assert_eq!(records(&text).unwrap().len(), 2, "{byte:?}");
+        assert_eq!(installed(text.as_bytes()).len(), 2, "{byte:?}");
+    }
+    let (read, error) = until_error(&format!("{one}{B}\nP:two\nx"));
+    assert_eq!(read, ["one"]);
+    assert_eq!((error.kind(), error.line()), (ReadErrorKind::NoVersion, 6));
+    // A last line that is not a field is an error, as with a line feed.
+    let (read, error) = until_error(&format!("{one}{B}\nP:two\nV:1\nxy"));
+    assert_eq!(read, ["one"]);
+    assert_eq!((error.kind(), error.line()), (ReadErrorKind::NotAField, 8));
 }
 
 // apk.static 3.0.11 and 3.0.13 refuse an index or an installed database

@@ -3,11 +3,10 @@
 //! With `FERRATA_INDEXES` naming a directory, every file in it is read as an
 //! `APKINDEX` (decompressed and taken out of its archive), as bytes: each
 //! must read to its end, each record must write back as the bytes it was
-//! read from (without its blank lines, and with a line feed added where the
-//! text ended without one), a record made of its fields must be the record
-//! read, each entry it depends on or is installed for must read back from
-//! the bytes it is written as, and the records' spans must account for the
-//! whole text but the blank lines between them.
+//! read from (without its blank lines), a record made of its fields must be
+//! the record read, each entry it depends on or is installed for must read
+//! back from the bytes it is written as, and the records' spans must account
+//! for the whole text but the blank lines between them.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

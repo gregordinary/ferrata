@@ -233,8 +233,7 @@ impl Record {
 
     /// Every field of the record, one to a line, as read, each line ending
     /// in a line feed. For a record read from an index, that is the text of
-    /// its [span](crate::index::Located::span) without its blank lines, with
-    /// a line feed added where the text ended without one.
+    /// its [span](crate::index::Located::span) without its blank lines.
     pub fn as_bytes(&self) -> &[u8] {
         &self.text
     }

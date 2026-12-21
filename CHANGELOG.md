@@ -92,6 +92,15 @@ and in what way.
   an index whose lines end in a carriage return and a line feed. No answer
   over Alpine measured changes: no index of Alpine v3.23, v3.24, v3.25 or
   edge holds a line of one byte.
+- **Breaking.** A record whose last line ends the text without a line
+  feed is not read, from an index or an installed database, as apk-tools
+  loads no such record: the reader drops it, as it drops fields no `P:`
+  ends, and judges nothing about it, neither a missing version or identity
+  checksum nor its name. It was read as though the line feed were there. A
+  caller that writes the text it reads ends it with a line feed. A last
+  line of fewer than two bytes is a blank line, and the record before it
+  is read. No answer over Alpine measured changes: every index of Alpine
+  v3.23, v3.24, v3.25 and edge ends with a blank line.
 - A name the request or the world names takes its preliminary choice only
   where apk would choose it, so one provided only at no version without a
   priority is refused, as apk refuses it, though its one provider is the

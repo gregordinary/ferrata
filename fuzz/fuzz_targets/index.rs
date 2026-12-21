@@ -1,12 +1,11 @@
-//! The record reader over arbitrary bytes: reading never panics, an index
-//! record writes back as the bytes it was read from (without its blank
-//! lines, those of fewer than two bytes, and with a line feed added where
-//! the text ended without one), spans run in order without overlapping,
-//! with nothing but blank lines between them where no record was passed
-//! over for its name, an installed database passes over none, nothing is
-//! read after an error, a record made of a record's fields is that record,
-//! and each entry it depends on or is installed for, written as bytes,
-//! reads back as itself.
+//! The record reader over arbitrary bytes: reading never panics, every
+//! record read ends in a line feed, an index record writes back as the
+//! bytes it was read from (without its blank lines, those of fewer than two
+//! bytes), spans run in order without overlapping, with nothing but blank
+//! lines between them where no record was passed over for its name, an
+//! installed database passes over none, nothing is read after an error, a
+//! record made of a record's fields is that record, and each entry it
+//! depends on or is installed for, written as bytes, reads back as itself.
 //!
 //! The bytes are read both as an index and as an installed database. Where
 //! every line is a field, they are also made into a record field by field,
@@ -14,7 +13,9 @@
 //! or, where the reader passes over fields no `P:` ends, no name. Where the
 //! reader passes over a record whose name apk does not load from an index,
 //! and counts it, the record is made all the same, or refused for what else
-//! it lacks.
+//! it lacks. Where the last of those lines ends the text without a line
+//! feed, the reader reads no record, and counts none, but where a line is
+//! too long to read.
 
 #![no_main]
 
@@ -40,16 +41,35 @@ fuzz_target!(|text: &[u8]| {
     if let Some(fields) = fields {
         let made = Record::from_fields(Dialect::V3_0, fields.iter().copied());
         let mut index = index::read(Dialect::V3_0, text);
-        match index.next() {
-            Some(read) => assert_eq!(made, read.map(index::Located::into_record)),
-            None if index.malformed() == 1 => assert!(
-                made.as_ref()
-                    .map_or_else(|error| error.kind() != ReadErrorKind::NoName, |_| true)
-            ),
-            None => assert_eq!(
-                made.map_err(|error| error.kind()),
-                Err(ReadErrorKind::NoName)
-            ),
+        let read = index.next();
+        if !text.ends_with(b"\n") {
+            // The record's last line ends the text without a line feed: the
+            // reader reads no record, and refuses one only for a line too
+            // long to read, the line the fields are refused for.
+            match read {
+                Some(read) => {
+                    let error = read.unwrap_err();
+                    assert_eq!(error.kind(), ReadErrorKind::LineTooLong);
+                    assert_eq!(made.err(), Some(error));
+                }
+                None => assert_ne!(
+                    made.err().map(|error| error.kind()),
+                    Some(ReadErrorKind::LineTooLong)
+                ),
+            }
+            assert_eq!(index.malformed(), 0);
+        } else {
+            match read {
+                Some(read) => assert_eq!(made, read.map(index::Located::into_record)),
+                None if index.malformed() == 1 => assert!(
+                    made.as_ref()
+                        .map_or_else(|error| error.kind() != ReadErrorKind::NoName, |_| true)
+                ),
+                None => assert_eq!(
+                    made.map_err(|error| error.kind()),
+                    Err(ReadErrorKind::NoName)
+                ),
+            }
         }
     }
     for installed in [false, true] {
@@ -71,6 +91,7 @@ fuzz_target!(|text: &[u8]| {
                 Ok(located) => {
                     let span = located.span();
                     assert!(end <= span.start && span.start < span.end);
+                    assert!(text[span.clone()].ends_with(b"\n"));
                     assert!(
                         passed_over
                             || text[end..span.start]
