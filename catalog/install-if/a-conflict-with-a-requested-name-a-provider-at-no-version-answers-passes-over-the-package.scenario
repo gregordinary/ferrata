@@ -1,0 +1,29 @@
+[statement]
+A package whose `install_if` holds and whose `!` entry forbids a name the
+request names is passed over where the package installed that answers the
+name provides it at no version: `extra`, installed if `base` is, forbids
+`docs`, which `app` provides at no version; the request names `app` and
+`docs`, and apk installs `base` and `app` alone
+(`a-conflict-with-the-request-passes-over-the-package`).
+
+[repository]
+P:app
+V:1
+D:base
+p:docs
+
+P:base
+V:1
+
+P:extra
+V:1
+D:!docs
+i:base
+
+[request]
+app
+docs
+
+[answer apk-tools 3.0.13-r0]
+install base 1
+install app 1

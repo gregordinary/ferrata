@@ -1999,9 +1999,14 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     /// The first `!` entry of `candidate`, a candidate for `name`, on a name
     /// required from outside `name`'s candidates that it leaves nothing apk
     /// would choose to answer: one admitting the package installed that
-    /// answers the name, or, where none is, every candidate apk would
-    /// choose that the name has left, and one at least. A `!` entry on a
-    /// name `candidate` provides itself leaves it `candidate`
+    /// answers the name, at a version or at none
+    /// (`install-if/a-conflict-with-a-requested-name-a-provider-at-no-version-answers-passes-over-the-package`),
+    /// or, where none is, every candidate apk would choose that the name
+    /// has left
+    /// (`conflicts/a-candidate-forbidding-every-candidate-a-required-name-has-left-is-passed-over`),
+    /// and one at least
+    /// (`install-if/a-conflict-leaving-a-required-name-no-candidate-apk-would-choose-does-not-pass-over-the-package`).
+    /// A `!` entry on a name `candidate` provides itself leaves it `candidate`
     /// (`conflicts/a-candidate-forbidding-a-requested-name-it-provides-is-not-passed-over`).
     ///
     /// `beside` keeps, for the decision asking, whether each name is

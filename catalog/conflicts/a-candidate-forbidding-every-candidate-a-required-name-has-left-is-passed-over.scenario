@@ -1,0 +1,35 @@
+[statement]
+A candidate whose `!` entry forbids every candidate apk would choose that
+a name required from outside its candidates has left is passed over,
+though the entry leaves a candidate a requirement has ruled out: `tool` 3
+forbids `lib` below 2, and `app` needs `lib=1`, which rules out `compat`,
+providing `lib` at no version; apk installs `tool` 2.
+
+[repository]
+P:lib
+V:1
+
+P:compat
+V:2
+k:10
+p:lib
+
+P:tool
+V:2
+
+P:app
+V:3
+D:lib=1
+
+P:tool
+V:3
+D:!lib<2
+
+[request]
+tool
+app
+
+[answer apk-tools 3.0.13-r0]
+install lib 1
+install app 3
+install tool 2
