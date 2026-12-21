@@ -170,6 +170,7 @@
 //! (`decision-order/choices-that-spend-their-budget-steer-nothing`).
 
 use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::rc::Rc;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::cell::{Cell, RefCell};
@@ -235,12 +236,19 @@ pub(super) fn preliminary(
     left = left.saturating_sub(work);
     let mut counting: Option<BTreeSet<Step>> = None;
     let mut before: Option<BTreeMap<Step, PackageId>> = None;
+    let mut rankings: BTreeMap<NameId, Rc<[PackageId]>> = BTreeMap::new();
     for _ in 0..PASSES {
         let mut pass = Pass {
             requested: &requested,
             asked: &asked,
             by_dependency: &by_dependency,
-            choices: Choices::new(universe, open, left, before.take()),
+            choices: Choices::new(
+                universe,
+                open,
+                left,
+                before.take(),
+                core::mem::take(&mut rankings),
+            ),
             counting: counting.as_ref(),
             steering: BTreeSet::new(),
             blocked: BTreeSet::new(),
@@ -272,6 +280,7 @@ pub(super) fn preliminary(
             return preliminary;
         }
         left = pass.choices.left.get();
+        rankings = pass.choices.rankings.into_inner();
         before = Some(pass.choices.by_step);
         counting = Some(reached);
     }
@@ -518,6 +527,9 @@ struct Choices<'u, 'a, 'o> {
     /// For each name asked of [`Choices::aside_through_name`], the steps the
     /// walk through `before` reaches never taking a package for it.
     around: RefCell<BTreeMap<NameId, BTreeSet<Step>>>,
+    /// For each name [`Choices::ranked`] has ranked, its open candidates,
+    /// best first, kept from one pass to the next.
+    rankings: RefCell<BTreeMap<NameId, Rc<[PackageId]>>>,
 }
 
 /// The chosen packages that answer a name ([`Choices::answering`]).
@@ -536,6 +548,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         open: &'o dyn Fn(PackageId) -> bool,
         left: usize,
         before: Option<BTreeMap<Step, PackageId>>,
+        rankings: BTreeMap<NameId, Rc<[PackageId]>>,
     ) -> Self {
         Choices {
             universe,
@@ -549,6 +562,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
             before,
             outside: RefCell::new(BTreeMap::new()),
             around: RefCell::new(BTreeMap::new()),
+            rankings: RefCell::new(rankings),
         }
     }
 
@@ -570,7 +584,15 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
     }
 
     /// The open candidates for `name` a decision could choose, best first.
-    fn ranked(&self, name: NameId) -> Work<Vec<PackageId>> {
+    /// What is open does not change while the choices are made, so a name
+    /// is ranked once and its ranking kept ([`Choices::rankings`]); asking
+    /// again looks at the name alone.
+    fn ranked(&self, name: NameId) -> Work<Rc<[PackageId]>> {
+        let kept = self.rankings.borrow().get(&name).cloned();
+        if let Some(ranked) = kept {
+            self.spend(1)?;
+            return Ok(ranked);
+        }
         let universe = self.universe;
         let providers = &universe.name(name).providers;
         // Ranking candidates that are not ordered takes them in turn.
@@ -585,11 +607,13 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
             .filter(|&&(package, _)| (self.open)(package))
             .copied()
             .collect();
-        Ok(universe
+        let ranked: Rc<[PackageId]> = universe
             .ranked(candidates)
             .into_iter()
             .map(|(package, _)| package)
-            .collect())
+            .collect();
+        self.rankings.borrow_mut().insert(name, Rc::clone(&ranked));
+        Ok(ranked)
     }
 
     fn insert(&mut self, step: Step, package: PackageId) -> Work<()> {
@@ -839,7 +863,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                         continue;
                     };
                     let mut next = None;
-                    for candidate in self.ranked(earlier)? {
+                    for candidate in self.ranked(earlier)?.iter().copied() {
                         if !self.forbids(pick, candidate)? && self.fits(candidate)? {
                             next = Some(candidate);
                             break;
@@ -868,7 +892,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                 [_] => continue,
                 _ => {
                     let mut best = None;
-                    for candidate in self.ranked(needed)? {
+                    for candidate in self.ranked(needed)?.iter().copied() {
                         self.spend(answering.len())?;
                         if answering.iter().any(|&(package, _)| package == candidate) {
                             best = Some(candidate);
@@ -914,7 +938,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                     if answers {
                         next = Some(best);
                     } else {
-                        for candidate in self.ranked(earlier)? {
+                        for candidate in self.ranked(earlier)?.iter().copied() {
                             if self.compatible(best, candidate)? {
                                 next = Some(candidate);
                                 break;
@@ -985,7 +1009,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                 steering.remove(&name);
                 continue;
             }
-            for candidate in ranked {
+            for candidate in ranked.iter().copied() {
                 if self.fits(candidate)? {
                     self.insert(Step::Name(name), candidate)?;
                     break;
@@ -1102,7 +1126,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         if universe.name(name).real || requested.contains_key(&name) {
             return Ok(false);
         }
-        for candidate in self.ranked(name)? {
+        for candidate in self.ranked(name)?.iter().copied() {
             if universe.package(candidate).name != universe.package(chosen).name
                 && self
                     .against(candidate, false)?
@@ -1416,7 +1440,9 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
             |package: PackageId, stack: &mut Vec<NameId>, turns: &mut Vec<PackageId>| -> Work<()> {
                 self.spend(1)?;
                 if looked.insert(package) {
-                    for &(provided, _) in &universe.package(package).provides {
+                    let provides = &universe.package(package).provides;
+                    self.spend(provides.len())?;
+                    for &(provided, _) in provides {
                         if self.taken_in(choices, provided)? == Some(package) {
                             stack.push(provided);
                         }
