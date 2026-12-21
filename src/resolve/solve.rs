@@ -264,6 +264,18 @@ struct NameState<'r> {
     /// Whether a package installed provides the name, at a version or at
     /// none.
     answered: bool,
+    /// The package installed that holds the name, if one is: one at most,
+    /// since it rules out every other candidate for the name
+    /// ([`Solve::claim`]).
+    holder: Option<PackageId>,
+    /// The first package installed that provides the name at no version,
+    /// if one is: a dependency or `!` entry admits each such package or
+    /// none ([`Record::admitted`]).
+    unversioned: Option<PackageId>,
+    /// How far [`Solve::choosable_left`] has looked among the name's
+    /// providers: each before this place is not open, or is one apk would
+    /// not choose.
+    choosable_from: usize,
     /// The name's place in the decision order.
     number: Option<usize>,
     /// Whether the name is required, and not yet decided.
@@ -478,6 +490,12 @@ struct Solve<'u, 'a: 'r, 'r> {
     /// admits, by package, then by the dependency's place; empty for a
     /// package none of whose dependencies has been asked about.
     stranding: Vec<Vec<Stranding>>,
+    /// How far [`Solve::forbids_every_choosable`] has looked among the
+    /// providers of the name each `!` entry names, by package, then by the
+    /// entry's place among its conflicts; empty for a package none of whose
+    /// `!` entries has been asked about. Each provider before the place is
+    /// not open, is one apk would not choose, or is one the entry forbids.
+    leaving: Vec<Vec<usize>>,
     /// Each package ruled out, with what ruled it out.
     rulings: Vec<(PackageId, Ruling<'r>)>,
     /// Each candidate a decision passed over for a fault of its own (see
@@ -555,6 +573,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             certain_for: Vec::new(),
             ruled: Vec::new(),
             stranding: vec![Vec::new(); universe.package_count()],
+            leaving: vec![Vec::new(); universe.package_count()],
             rulings: Vec::new(),
             passed: Vec::new(),
             narrowed: Vec::new(),
@@ -1793,6 +1812,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     ) -> BTreeSet<PackageId> {
         let universe = self.universe;
         let mut tied: Option<bool> = None;
+        let mut beside: BTreeMap<NameId, bool> = BTreeMap::new();
         let mut faulty: Vec<(PackageId, Ruling<'r>)> = Vec::new();
         let mut passed: BTreeSet<PackageId> = BTreeSet::new();
         for &(candidate, _) in candidates {
@@ -1804,7 +1824,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
                     continue;
                 }
             }
-            if let Some((named, entry)) = self.forbids_required(name, candidate) {
+            if let Some((named, entry)) = self.forbids_required(name, candidate, &mut beside) {
                 faulty.push((candidate, Ruling::Forbids(named, entry)));
                 passed.insert(candidate);
             }
@@ -1893,42 +1913,112 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     /// choose that the name has left, and one at least. A `!` entry on a
     /// name `candidate` provides itself leaves it `candidate`
     /// (`conflicts/a-candidate-forbidding-a-requested-name-it-provides-is-not-passed-over`).
+    ///
+    /// `beside` keeps, for the decision asking, whether each name is
+    /// required from outside `name`'s candidates
+    /// ([`Solve::required_beside`]). The packages installed for a name are
+    /// its holder or those providing it at no version, which a `!` entry
+    /// forbids alike, and a name's candidates only dwindle, so each `!`
+    /// entry costs its name's providers once over a resolution
+    /// ([`Solve::forbids_every_choosable`]) and little each time it is
+    /// asked about.
     fn forbids_required(
-        &self,
+        &mut self,
         name: NameId,
         candidate: PackageId,
+        beside: &mut BTreeMap<NameId, bool>,
     ) -> Option<(NameId, &'r Dependency)> {
         let universe = self.universe;
-        universe
-            .package(candidate)
-            .conflicts
+        let conflicts = &universe.package(candidate).conflicts;
+        conflicts
             .iter()
-            .find(|&&(named, entry)| {
-                if !self.required_beside(named, name)
-                    || universe.package(candidate).candidacy(named).is_some()
-                {
+            .enumerate()
+            .find(|&(at, &(named, entry))| {
+                let required = *beside
+                    .entry(named)
+                    .or_insert_with(|| self.required_beside(named, name));
+                // Past this, `candidate` is no candidate for `named`, so
+                // none of the packages below is `candidate`.
+                if !required || universe.package(candidate).candidacy(named).is_some() {
                     return false;
                 }
-                let admits = |other: PackageId, version| {
-                    other != candidate && universe.admits(Some(entry), named, other, version)
-                };
                 if self.is_answered(named) {
-                    return universe
-                        .name(named)
-                        .providers
-                        .iter()
-                        .any(|&(other, version)| {
-                            self.fate(other) == Fate::Installed && admits(other, version)
+                    let state = self.state(named);
+                    return state
+                        .holder
+                        .into_iter()
+                        .chain(state.unversioned)
+                        .any(|other| {
+                            let version = universe.package(other).candidacy(named).flatten();
+                            universe.admits(Some(entry), named, other, version)
                         });
                 }
-                let mut left = self
-                    .candidates(named)
-                    .into_iter()
-                    .filter(|&candidate| universe.choosable(candidate))
-                    .peekable();
-                left.peek().is_some() && left.all(|(other, version)| admits(other, version))
+                self.choosable_left(named)
+                    && self.forbids_every_choosable(candidate, at, named, entry)
             })
-            .map(|&(named, entry)| (named, entry as &'r Dependency))
+            .map(|(_, &(named, entry))| (named, entry as &'r Dependency))
+    }
+
+    /// Whether some candidate for `name` is one apk would choose. A name's
+    /// candidates only dwindle, so it looks at each provider once over a
+    /// resolution.
+    fn choosable_left(&mut self, name: NameId) -> bool {
+        let universe = self.universe;
+        let providers = &universe.name(name).providers;
+        let mut from = self.state(name).choosable_from;
+        while let Some(&candidate) = providers.get(from) {
+            if self.fate(candidate.0) == Fate::Open && universe.choosable(candidate) {
+                break;
+            }
+            from = from.saturating_add(1);
+        }
+        self.state_mut(name).choosable_from = from;
+        from < providers.len()
+    }
+
+    /// Whether `entry`, on `name`, the `!` entry at `at` among
+    /// `package`'s conflicts, forbids every candidate for `name` apk would
+    /// choose. A candidate that is not open, or that apk would not choose,
+    /// or that the entry forbids, stays so, so asked again and again as
+    /// packages are installed and ruled out, it looks at each provider of
+    /// the name once in all, and at one while the candidate it last found
+    /// the entry does not forbid stays open (see [`Solve::leaving`]).
+    fn forbids_every_choosable(
+        &mut self,
+        package: PackageId,
+        at: usize,
+        name: NameId,
+        entry: &Dependency,
+    ) -> bool {
+        let universe = self.universe;
+        let providers = &universe.name(name).providers;
+        let Some(row) = self.leaving.get_mut(package.index()) else {
+            return false;
+        };
+        if row.is_empty() {
+            row.resize(universe.package(package).conflicts.len(), 0);
+        }
+        let Some(&known) = row.get(at) else {
+            return false;
+        };
+        let mut from = known;
+        while let Some(&(other, version)) = providers.get(from) {
+            if self.fate(other) == Fate::Open
+                && universe.choosable((other, version))
+                && !universe.admits(Some(entry), name, other, version)
+            {
+                break;
+            }
+            from = from.saturating_add(1);
+        }
+        if let Some(place) = self
+            .leaving
+            .get_mut(package.index())
+            .and_then(|row| row.get_mut(at))
+        {
+            *place = from;
+        }
+        from >= providers.len()
     }
 
     /// Whether a candidate for `name`'s dependency fault is tied to a
@@ -2386,7 +2476,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
         {
             return Some(Ruling::Unmeetable(needed, entry));
         }
-        self.forbids_required(own, package)
+        self.forbids_required(own, package, &mut BTreeMap::new())
             .map(|(named, entry)| Ruling::Forbids(named, entry))
     }
 
@@ -2504,6 +2594,12 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
         for &(name, version) in &installed.provides {
             if !self.answers_late(package, cause, name, version) {
                 self.state_mut(name).answered = true;
+            }
+            let state = self.state_mut(name);
+            if version.is_some() {
+                state.holder.get_or_insert(package);
+            } else {
+                state.unversioned.get_or_insert(package);
             }
             self.answer_conditions(package, name, version);
         }
