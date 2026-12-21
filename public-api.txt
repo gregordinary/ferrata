@@ -108,6 +108,7 @@ impl core::panic::unwind_safe::UnwindSafe for ferrata::dialect::Selection
 pub mod ferrata::index
 #[non_exhaustive] pub enum ferrata::index::ReadErrorKind
 pub ferrata::index::ReadErrorKind::Identity
+pub ferrata::index::ReadErrorKind::LineTooLong
 pub ferrata::index::ReadErrorKind::NoIdentity
 pub ferrata::index::ReadErrorKind::NoName
 pub ferrata::index::ReadErrorKind::NoVersion

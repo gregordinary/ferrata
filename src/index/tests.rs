@@ -799,6 +799,102 @@ fn the_count_holds_the_records_passed_over_before_an_error() {
     assert_eq!(database.malformed(), 0);
 }
 
+// apk.static 3.0.11 and 3.0.13 refuse an index or an installed database
+// holding a line of 131,072 bytes or more, not counting its line feed,
+// wherever it was measured: before, within and after records, in a record
+// passed over for its name, among fields no `P:` ends, in a file line, with
+// a line feed and at the end of the text without one. A line up to a few
+// bytes shorter fails at some places and not others; the reader reads it.
+
+/// A `T:` line of `length` bytes, without its line feed.
+fn long_line(length: usize) -> String {
+    format!("T:{}", "a".repeat(length - 2))
+}
+
+#[test]
+fn a_line_of_131072_bytes_or_more_is_an_error() {
+    let long = long_line(LINE_LIMIT);
+    for (text, line, record_line) in [
+        (
+            format!("{A}\nP:one\nV:1\n\n{B}\nP:two\nV:1\n{long}\n"),
+            8,
+            5,
+        ),
+        (
+            format!("{A}\nP:one\nV:1\n\n{B}\nP:two\n{long}\nV:1\n"),
+            7,
+            5,
+        ),
+        (format!("{A}\nP:one\nV:1\n\n{B}\nP:two\nV:1\n{long}"), 8, 5),
+        (format!("{A}\nP:one\nV:1\n\n{long}\nP:a/b\nV:1\n"), 5, 5),
+        (format!("{A}\nP:one\nV:1\n\n{B}\nV:1\n{long}\n"), 7, 5),
+        (
+            format!("{A}\nP:one\nV:1\n\n{}\n", " ".repeat(LINE_LIMIT + 1)),
+            5,
+            5,
+        ),
+    ] {
+        let (read, error) = until_error(&text);
+        assert_eq!(read, ["one"]);
+        assert_eq!(
+            (error.kind(), error.line(), error.record_line()),
+            (ReadErrorKind::LineTooLong, line, record_line)
+        );
+    }
+    // Passed over for its name, the record is refused all the same.
+    let passed_over = format!("{A}\nP:a/b\nV:1\n{long}\n");
+    let mut index = read(Dialect::V3_0, &passed_over);
+    assert_eq!(
+        index.next().unwrap().unwrap_err().kind(),
+        ReadErrorKind::LineTooLong
+    );
+    assert_eq!(index.malformed(), 0);
+    // An installed database's field lines and file lines alike.
+    for line in [long.clone(), format!("F:usr\nR:{}", "a".repeat(LINE_LIMIT))] {
+        let text = format!("{A}\nP:inst\nV:1\n{line}\n");
+        let error = read_installed(Dialect::V3_0, &text)
+            .next()
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(error.kind(), ReadErrorKind::LineTooLong);
+    }
+    let (_, error) = until_error(&format!("{A}\nP:app\nV:1\n{long}\n"));
+    assert_eq!(
+        error.to_string(),
+        "line 4, in the record from line 1: a line of 131,072 bytes or more"
+    );
+}
+
+#[test]
+fn a_line_shorter_than_131072_bytes_is_read() {
+    let shorter = long_line(LINE_LIMIT - 1);
+    let text = format!(
+        "{A}\nP:app\nV:1\n{shorter}\nF:usr\nR:{}\n",
+        "a".repeat(LINE_LIMIT - 3)
+    );
+    let record = record(&text);
+    assert_eq!(record.field(b'T').map(<[u8]>::len), Some(LINE_LIMIT - 3));
+    assert_eq!(installed(text.as_bytes()).len(), 1);
+}
+
+#[test]
+fn a_field_whose_line_would_be_too_long_makes_no_record() {
+    let a = &A.as_bytes()[2..];
+    let fields = |length: usize| {
+        let value = vec![b'a'; length - 2];
+        Record::from_fields(
+            Dialect::V3_0,
+            [(b'C', a), (b'P', b"app"), (b'V', b"1"), (b'T', &value[..])],
+        )
+    };
+    let error = fields(LINE_LIMIT).unwrap_err();
+    assert_eq!(
+        (error.kind(), error.line()),
+        (ReadErrorKind::LineTooLong, 4)
+    );
+    assert!(fields(LINE_LIMIT - 1).is_ok());
+}
+
 #[test]
 fn a_record_is_made_of_its_fields_whatever_its_name() {
     for name in [&b""[..], b"a/b", b"app\r", b"a\xff", b".x"] {

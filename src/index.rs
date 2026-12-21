@@ -70,21 +70,21 @@
 //!
 //! # What apk cannot read
 //!
-//! What apk cannot read at all is an error: a line that is not a field, and
-//! a record without a version or without an identity checksum it can
-//! decode. The reader stops there: after an error the iterator ends. apk
-//! refuses the index, and with it every index it was given: it opens no
-//! database, and resolves nothing, whatever the other indexes hold. A
-//! caller that wants apk's answer refuses every repository where one of them
-//! gives an error.
+//! What apk cannot read at all is an error: a line that is not a field, a
+//! line of 131,072 bytes or more, not counting its line feed, and a record
+//! without a version or without an identity checksum it can decode. The
+//! reader stops there: after an error the iterator ends. apk refuses the
+//! index, and with it every index it was given: it opens no database, and
+//! resolves nothing, whatever the other indexes hold. A caller that wants
+//! apk's answer refuses every repository where one of them gives an error.
 //!
 //! apk refuses an installed database it cannot read in the same way.
 //!
-//! apk reads a line too long for it otherwise. Every line of more than
-//! 131,072 bytes with its line feed is a format error to apk wherever it has
-//! been measured. A line of 131,072 bytes or a few fewer may be one too, or
-//! keep the record it ends from loading, depending on where in the text it
-//! falls. The reader reads a line of any length.
+//! A line of 131,072 bytes or more is an error to apk wherever in the text
+//! it falls, with a line feed or at the end of the text without one. A line
+//! up to a few bytes shorter may be one too, depending on where it falls:
+//! apk refuses most lines of 131,071 bytes, and reads some. The reader reads
+//! every line shorter than 131,072 bytes.
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
@@ -96,6 +96,12 @@ use crate::dependency::Dependency;
 use crate::record::{Flaw, Identity, Provide, Record};
 use crate::version::Version;
 use crate::{Dialect, Name, offset_of};
+
+/// The length from which apk cannot read a line, not counting its line
+/// feed, wherever in the text the line falls: 128 KiB. A line a few bytes
+/// shorter may fail too, depending on its place, which the reader does not
+/// follow (see the [module](self) documentation).
+const LINE_LIMIT: usize = 131_072;
 
 /// Reads the records of an `APKINDEX`, in the order it states them, from
 /// its bytes, or from a `str` holding them, passing over those whose names
@@ -249,6 +255,9 @@ impl<'a> Records<'a> {
                     line: last_line,
                     record_line: first_line,
                 };
+                if line.len() >= LINE_LIMIT {
+                    return Some(Err(fail(ReadErrorKind::LineTooLong)));
+                }
                 let Some((&letter, value)) = line.split_first() else {
                     return Some(Err(fail(ReadErrorKind::NotAField)));
                 };
@@ -325,6 +334,10 @@ pub(crate) fn record_of<V: AsRef<[u8]>>(
         // record's text can hold.
         if letter == b'\n' || value.contains(&b'\n') {
             return Err(fail(ReadErrorKind::NotAField, line));
+        }
+        // The field's line holds its letter, a colon and its value.
+        if value.len().saturating_add(2) >= LINE_LIMIT {
+            return Err(fail(ReadErrorKind::LineTooLong, line));
         }
         builder.field(letter, value, line);
     }
@@ -442,6 +455,11 @@ pub enum ReadErrorKind {
     /// A record without `P:`. The reader passes over fields no `P:` ends,
     /// as apk does, so only [`Record::from_fields`] reports it.
     NoName,
+    /// A line of 131,072 bytes or more, not counting its line feed, which
+    /// apk cannot read wherever it falls; or a field given to
+    /// [`Record::from_fields`] whose line, its letter, a colon and its
+    /// value, would be one.
+    LineTooLong,
 }
 
 impl fmt::Display for ReadErrorKind {
@@ -452,6 +470,7 @@ impl fmt::Display for ReadErrorKind {
             ReadErrorKind::NoIdentity => "no identity checksum",
             ReadErrorKind::Identity => "an identity checksum that does not read",
             ReadErrorKind::NoName => "no name",
+            ReadErrorKind::LineTooLong => "a line of 131,072 bytes or more",
         })
     }
 }

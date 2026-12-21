@@ -115,10 +115,13 @@ impl Record {
     /// Returns the [`ReadError`](crate::index::ReadError) the reader
     /// reports for the record whose lines the fields are, each field's line
     /// its place among them, counting from one: no version, no identity
-    /// checksum, or one that does not read. Two more come only from here: a
-    /// field whose letter or value holds a line feed, which would end its
-    /// line, is [`NotAField`](crate::index::ReadErrorKind::NotAField), and
-    /// fields without `P:`, which the reader passes over, are
+    /// checksum, or one that does not read, and a field whose line, its
+    /// letter, a colon and its value, holds 131,072 bytes or more
+    /// ([`LineTooLong`](crate::index::ReadErrorKind::LineTooLong)). Two more
+    /// come only from here: a field whose letter or value holds a line feed,
+    /// which would end its line, is
+    /// [`NotAField`](crate::index::ReadErrorKind::NotAField), and fields
+    /// without `P:`, which the reader passes over, are
     /// [`NoName`](crate::index::ReadErrorKind::NoName). An error found once
     /// the fields end names the last of them, or the first place where
     /// there are none.

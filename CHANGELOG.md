@@ -76,6 +76,14 @@ and in what way.
   record `Record::from_fields` makes. No answer over Alpine measured
   changes: every name in the indexes of Alpine v3.23, v3.24, v3.25 and
   edge is one apk loads.
+- A line of 131,072 bytes or more, not counting its line feed, is a read
+  error, `ReadErrorKind::LineTooLong`, in an index and in an installed
+  database, as apk-tools refuses either wherever such a line falls;
+  `Record::from_fields` refuses a field whose line would be one. A line up
+  to a few bytes shorter is read, as it was, though apk refuses one in
+  some places and not others, which the `index` module's documentation
+  sets out. No answer over Alpine measured changes: the longest line in
+  the indexes of Alpine v3.23, v3.24, v3.25 and edge holds 81,752 bytes.
 - A name the request or the world names takes its preliminary choice only
   where apk would choose it, so one provided only at no version without a
   priority is refused, as apk refuses it, though its one provider is the
