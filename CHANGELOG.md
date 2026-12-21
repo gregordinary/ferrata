@@ -12,6 +12,15 @@ ferrata resolves is part of its contract. Its entry states how the answers
 over each Alpine release measured change: how many names resolve otherwise,
 and in what way.
 
+## [Unreleased]
+
+### Fixed
+
+- The install order, of a resolution and of `resolve::order`, no longer
+  takes time growing as the cube of the records, or faster, over indexes
+  whose `install_if` conditions name many names or wait on names many
+  packages provide. Every order is the same as before.
+
 ## [0.1.0] - 2026-11-13
 
 The first release, following apk-tools 3.0 (`Dialect::V3_0`), measured

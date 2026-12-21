@@ -27,7 +27,17 @@
 //!   placed, none.
 //! - **The rest.** Packages nothing reaches are walked after, in the order
 //!   given, each after what its dependencies lead to.
+//!
+//! What the walk has reached only grows, so what depends on it is kept
+//! rather than asked again: for each name, the packages reached that are
+//! candidates for it, and for each entry of a condition, how far through
+//! them it has looked and whether one answered it. An entry once answered
+//! stays answered, and a `!` entry once met stays met, so each package
+//! reached is looked at once for each condition entry on one of its names.
+//! Whether a package provides a name a condition names depends on neither,
+//! and is asked once for each pair.
 
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -36,6 +46,7 @@ use super::universe::{NameId, PackageId, Universe};
 use crate::Name;
 use crate::dependency::Dependency;
 use crate::record::Record;
+use crate::version::Version;
 
 /// The order of `records` as apk installs them for `request`: each record's
 /// index among them, every index once. The packages whose conditions lead
@@ -86,6 +97,10 @@ pub(super) fn placements<'a>(
         began: vec![0; universe.package_count()],
         starts: Vec::with_capacity(universe.package_count()),
         conflicts: Vec::new(),
+        reached_candidates: vec![Vec::new(); universe.name_count()],
+        looked: vec![Vec::new(); universe.package_count()],
+        named: BTreeMap::new(),
+        provides_named: BTreeMap::new(),
     };
     for entry in request.entries() {
         if entry.is_conflict() {
@@ -193,6 +208,29 @@ struct Walk<'u, 'a, 'r> {
     /// Each `!` entry followed, with how many packages were placed then,
     /// and the name it states.
     conflicts: Vec<(usize, Name)>,
+    /// For each name of the set, each package the walk has reached that is
+    /// a candidate for it, in the order reached, with the version it is one
+    /// at.
+    reached_candidates: Vec<Vec<(PackageId, Option<&'a Version>)>>,
+    /// For each package of the set, what [`Walk::reached`] has found of
+    /// each entry of its condition, made when first asked.
+    looked: Vec<Vec<Looked>>,
+    /// The names each package of `repositories` names in its condition,
+    /// but in its `!` entries, made when first asked.
+    named: BTreeMap<PackageId, BTreeSet<&'r [u8]>>,
+    /// Whether a package of the set (the second) is a candidate for a name
+    /// the condition of a package of `repositories` (the first) names, but
+    /// in its `!` entries, once asked.
+    provides_named: BTreeMap<(PackageId, PackageId), bool>,
+}
+
+/// What the walk has found of one entry of a condition: how many of the
+/// packages reached that are candidates for its name it has looked at, and
+/// whether one of them answers it (for a `!` entry, is one it forbids).
+#[derive(Debug, Clone, Copy, Default)]
+struct Looked {
+    seen: usize,
+    found: bool,
 }
 
 impl Walk<'_, '_, '_> {
@@ -285,14 +323,20 @@ impl Walk<'_, '_, '_> {
             if let Some(slot) = self.began.get_mut(package.index()) {
                 *slot = placed;
             }
+            for &(name, version) in &self.universe.package(package).provides {
+                if let Some(reached) = self.reached_candidates.get_mut(name.index()) {
+                    reached.push((package, version));
+                }
+            }
             stack.push(Frame::Depends { package, next: 0 });
         }
     }
 
     /// The packages placing `package` triggers, in the order they are walked.
-    fn triggered(&self, package: PackageId) -> Vec<PackageId> {
+    fn triggered(&mut self, package: PackageId) -> Vec<PackageId> {
         let (universe, repositories) = (self.universe, self.repositories);
         let mut triggered: Vec<PackageId> = Vec::new();
+        let mut taken: BTreeSet<PackageId> = BTreeSet::new();
         for &(name, version) in &universe.package(package).provides {
             let text = universe.name(name).text;
             let Some(conditions) = repositories.id(text) else {
@@ -300,9 +344,9 @@ impl Walk<'_, '_, '_> {
             };
             // Each name a package whose condition the placement answers
             // carries or provides, with where it leads.
-            let mut carried: Vec<(NameId, Lead<'_>)> = Vec::new();
-            for &other in &repositories.name(conditions).triggers {
-                let other = repositories.package(other);
+            let mut carried: Vec<(NameId, Lead)> = Vec::new();
+            for &id in &repositories.name(conditions).triggers {
+                let other = repositories.package(id);
                 // An entry answers the placement when it admits the package
                 // placed, and a `!` entry when it does not forbid it.
                 let answered = other.condition.iter().any(|(_, entry)| {
@@ -314,22 +358,10 @@ impl Walk<'_, '_, '_> {
                     // The package itself, where the set holds it.
                     let lead = match universe.package_of(other.record) {
                         None => Lead::Any,
-                        Some(itself) if self.mark(itself) == Mark::Unvisited => Lead::Unnamed(
-                            other
-                                .condition
-                                .iter()
-                                .filter(|(_, entry)| !entry.is_conflict())
-                                .map(|(_, entry)| entry.name().as_bytes())
-                                .collect(),
-                        ),
+                        Some(itself) if self.mark(itself) == Mark::Unvisited => Lead::Unnamed(id),
                         Some(_) => Lead::Nowhere,
                     };
-                    carried.extend(
-                        other
-                            .provides
-                            .iter()
-                            .map(|&(carried, _)| (carried, lead.clone())),
-                    );
+                    carried.extend(other.provides.iter().map(|&(carried, _)| (carried, lead)));
                 }
             }
             carried.sort_by_cached_key(|(carried, _)| {
@@ -345,25 +377,21 @@ impl Walk<'_, '_, '_> {
                 // (`install-order/a-package-not-installed-leads-through-a-name-it-provides`,
                 // `install-order/a-package-whose-condition-may-hold-leads-to-a-provider-it-does-not-name`,
                 // `install-order/a-package-being-walked-leads-nowhere-through-its-names`).
-                let unnamed = |next: PackageId| match &lead {
-                    Lead::Any => true,
-                    Lead::Unnamed(named) => !universe
-                        .package(next)
-                        .provides
-                        .iter()
-                        .any(|&(own, _)| named.contains(&universe.name(own).text)),
-                    Lead::Nowhere => false,
-                };
-                let next = universe
-                    .name(carried)
-                    .providers
-                    .iter()
-                    .map(|&(next, _)| next)
-                    .find(|&next| {
-                        unnamed(next) && self.mark(next) == Mark::Unvisited && self.reached(next)
-                    });
+                if lead == Lead::Nowhere {
+                    continue;
+                }
+                let mut next = None;
+                for &(candidate, _) in &universe.name(carried).providers {
+                    if self.mark(candidate) == Mark::Unvisited
+                        && (lead == Lead::Any || !self.provides_named(lead, candidate))
+                        && self.reached(candidate)
+                    {
+                        next = Some(candidate);
+                        break;
+                    }
+                }
                 if let Some(next) = next
-                    && !triggered.contains(&next)
+                    && taken.insert(next)
                 {
                     triggered.push(next);
                 }
@@ -372,38 +400,89 @@ impl Walk<'_, '_, '_> {
         triggered
     }
 
+    /// Whether `package`, of the set, is a candidate for a name the
+    /// condition of the package of `repositories` `lead` holds names, but in
+    /// its `!` entries.
+    fn provides_named(&mut self, lead: Lead, package: PackageId) -> bool {
+        let Lead::Unnamed(condition) = lead else {
+            return false;
+        };
+        let (universe, repositories) = (self.universe, self.repositories);
+        if let Some(&answer) = self.provides_named.get(&(condition, package)) {
+            return answer;
+        }
+        let named = self.named.entry(condition).or_insert_with(|| {
+            repositories
+                .package(condition)
+                .condition
+                .iter()
+                .filter(|(_, entry)| !entry.is_conflict())
+                .map(|(_, entry)| entry.name().as_bytes())
+                .collect()
+        });
+        let answer = universe
+            .package(package)
+            .provides
+            .iter()
+            .any(|&(own, _)| named.contains(universe.name(own).text));
+        self.provides_named.insert((condition, package), answer);
+        answer
+    }
+
     /// Whether each entry of `package`'s condition but its `!` entries is
     /// answered by a package the walk has reached, and no `!` entry by one
+    /// other than `package`
     /// (`install-order/a-condition-a-package-reached-forbids-is-not-walked-there`).
-    fn reached(&self, package: PackageId) -> bool {
-        let condition = &self.universe.package(package).condition;
+    fn reached(&mut self, package: PackageId) -> bool {
+        let universe = self.universe;
+        let condition = &universe.package(package).condition;
+        let Some(looked) = self.looked.get_mut(package.index()) else {
+            return false;
+        };
+        if looked.len() < condition.len() {
+            looked.resize(condition.len(), Looked::default());
+        }
+        // What has been found of each entry stays found: the packages
+        // reached only grow, so only those reached since it was last asked
+        // are looked at.
+        let mut found = |at: usize, name: NameId, entry: &Dependency| {
+            let (Some(slot), Some(reached)) = (
+                looked.get_mut(at),
+                self.reached_candidates.get(name.index()),
+            ) else {
+                return false;
+            };
+            while !slot.found
+                && let Some(&(other, version)) = reached.get(slot.seen)
+            {
+                slot.seen = slot.seen.saturating_add(1);
+                slot.found = other != package && universe.admits(Some(entry), name, other, version);
+            }
+            slot.found
+        };
         condition
             .iter()
-            .filter(|(_, entry)| !entry.is_conflict())
-            .all(|&(name, entry)| {
-                leads(self.universe, name, entry).any(|other| self.mark(other) != Mark::Unvisited)
-            })
+            .enumerate()
+            .filter(|(_, (_, entry))| !entry.is_conflict())
+            .all(|(at, &(name, entry))| found(at, name, entry))
             && !condition
                 .iter()
-                .filter(|(_, entry)| entry.is_conflict())
-                .any(|&(name, entry)| {
-                    self.universe
-                        .admitted(name, Some(entry))
-                        .any(|(other, _)| other != package && self.mark(other) != Mark::Unvisited)
-                })
+                .enumerate()
+                .filter(|(_, (_, entry))| entry.is_conflict())
+                .any(|(at, &(name, entry))| found(at, name, entry))
     }
 }
 
 /// Where a name a package whose condition a placement answers carries or
 /// provides leads the walk.
-#[derive(Debug, Clone)]
-enum Lead<'r> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Lead {
     /// The package is not in the set: to any package of the set answering
     /// the name.
     Any,
-    /// The package is in the set and not reached: to one its condition does
-    /// not name.
-    Unnamed(Vec<&'r [u8]>),
+    /// The package, here by its place in the repositories, is in the set
+    /// and not reached: to one its condition does not name.
+    Unnamed(PackageId),
     /// The package is being walked or placed: nowhere.
     Nowhere,
 }
