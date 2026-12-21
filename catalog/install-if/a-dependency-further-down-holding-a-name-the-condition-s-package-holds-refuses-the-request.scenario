@@ -1,0 +1,45 @@
+[statement]
+A package whose condition holds, and which needs through another package
+a package that holds a name the package completing its condition holds,
+is not passed over: `t`, whose condition names `n` and `D`, needs `m`,
+which needs `d2`; `d1`, chosen for `D` first, holds `D` as `d2` does.
+apk installs `t` and `m`, and refuses the request (`an-unmet-dependency-
+refuses-where-the-package-needs-its-condition-only-through-another`).
+
+[repository]
+P:top
+V:1
+D:D n
+
+P:n
+V:1
+
+P:d1
+V:1
+p:D=1
+
+P:d2
+V:1
+p:D=1
+
+P:t
+V:1
+D:m
+i:n D
+
+P:m
+V:1
+D:d2
+
+[request]
+top
+
+[answer apk-tools 3.0.13-r0]
+| ERROR: unable to select packages:
+|   d1-1:
+|     conflicts: d2-1[D=1]
+|     satisfies: top-1[D]
+|   d2-1:
+|     conflicts: d1-1[D=1]
+|     satisfies: m-1[d2] top-1[D]
+refused

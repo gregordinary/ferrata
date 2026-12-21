@@ -1,0 +1,42 @@
+[statement]
+A package's dependency answers a name the package's condition names
+where the walk for the preliminary choices reaches it outside that
+package as well, even after the name: `x`, which `top` needs after `D`,
+needs `d2`, as `t` does. apk takes `d2` for `D`, and installs `t`.
+Contrast `a-package-s-dependency-does-not-answer-a-name-its-condition-
+names`.
+
+[repository]
+P:top
+V:1
+D:n D x
+
+P:n
+V:1
+
+P:x
+V:1
+D:d2
+
+P:d1
+V:1
+p:D=1
+
+P:d2
+V:1
+p:D=1
+
+P:t
+V:1
+D:d2
+i:n D
+
+[request]
+top
+
+[answer apk-tools 3.0.13-r0]
+install n 1
+install d2 1
+install t 1
+install x 1
+install top 1

@@ -85,6 +85,21 @@
 //!   and none where that candidate cannot be installed beside the turn's
 //!   package
 //!   (`install-if/a-dependency-with-one-candidate-that-cannot-stand-beside-its-package-answers-nothing`).
+//! - **A choice set aside** for a name steers no choice of it: one the walk
+//!   from the request through the choices reaches only through packages
+//!   whose condition names the name. It does not answer the name, keep a
+//!   candidate for it from fitting, or override its choice
+//!   (`install-if/a-package-s-dependency-does-not-answer-a-name-its-condition-names`,
+//!   `install-if/a-package-s-dependency-does-not-keep-a-name-its-condition-names-from-its-best-candidate`,
+//!   `install-if/a-package-s-dependency-does-not-override-the-choice-of-a-name-its-condition-names`,
+//!   `install-if/the-dependency-of-two-packages-whose-conditions-name-a-name-does-not-answer-it`,
+//!   `reduced/dracut-tests-takes-dnsmasq-dnssec`). The walk is the one that
+//!   counts the steps of a pass, through the choices of the pass before
+//!   ([`Choices::set_aside`]), so a candidate not chosen and a package whose
+//!   condition does not hold lead nowhere, and one reaching the choice
+//!   outside such packages as well, after the name or not, lets it steer
+//!   (`install-if/a-dependency-required-outside-the-condition-answers-a-name-it-names`).
+//!   The first pass sets nothing aside.
 //!
 //! A choice steers its name's decision where it overrides, where it is a
 //! package chosen for another name, and, for a name packages only provide,
@@ -128,7 +143,7 @@
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec;
 use alloc::vec::Vec;
-use core::cell::Cell;
+use core::cell::{Cell, RefCell};
 
 use super::Request;
 use super::universe::{NameId, PackageId, Universe};
@@ -190,12 +205,13 @@ pub(super) fn preliminary(
     };
     left = left.saturating_sub(work);
     let mut counting: Option<BTreeSet<Step>> = None;
+    let mut before: Option<BTreeMap<Step, PackageId>> = None;
     for _ in 0..PASSES {
         let mut pass = Pass {
             requested: &requested,
             asked: &asked,
             by_dependency: &by_dependency,
-            choices: Choices::new(universe, open, left),
+            choices: Choices::new(universe, open, left, before.take()),
             counting: counting.as_ref(),
             steering: BTreeSet::new(),
             blocked: BTreeSet::new(),
@@ -227,6 +243,7 @@ pub(super) fn preliminary(
             return preliminary;
         }
         left = pass.choices.left.get();
+        before = Some(pass.choices.by_step);
         counting = Some(reached);
     }
     Preliminary::default()
@@ -325,7 +342,7 @@ impl Pass<'_, '_, '_, '_> {
     fn choose(&mut self, name: NameId) -> Work<()> {
         let choices = &mut self.choices;
         let ranked = choices.ranked(name)?;
-        if let Some(answering) = choices.answering(name)? {
+        if let Some(answering) = choices.answering(self.requested, name, ranked.first().copied())? {
             choices.insert(Step::Name(name), answering)?;
             let carried_and_requested =
                 choices.universe.name(name).real && self.requested.contains_key(&name);
@@ -337,7 +354,7 @@ impl Pass<'_, '_, '_, '_> {
         let mut rest = ranked.iter().copied();
         let mut fitting = None;
         for candidate in rest.by_ref() {
-            if choices.fits(candidate)? {
+            if choices.fits_for(self.requested, name, candidate)? {
                 fitting = Some(candidate);
                 break;
             }
@@ -351,7 +368,9 @@ impl Pass<'_, '_, '_, '_> {
             && choices.yields(self.requested, name, pick)?
         {
             for candidate in rest {
-                if choices.fits(candidate)? && !choices.yields(self.requested, name, candidate)? {
+                if choices.fits_for(self.requested, name, candidate)?
+                    && !choices.yields(self.requested, name, candidate)?
+                {
                     pick = candidate;
                     gives_way = true;
                     break;
@@ -439,10 +458,22 @@ struct Choices<'u, 'a, 'o> {
     forbidding: BTreeMap<NameId, BTreeSet<PackageId>>,
     /// What is left of the [`budget`], kept from one pass to the next.
     left: Cell<usize>,
+    /// The choices the pass before ended with, whose walk counted the
+    /// steps this pass makes choices for; none in the first pass.
+    before: Option<BTreeMap<Step, PackageId>>,
+    /// For each name asked of [`Choices::set_aside`], the steps the walk
+    /// through `before` reaches never entering a package whose condition
+    /// names it; none where `before` chose no such package for its turn.
+    outside: RefCell<BTreeMap<NameId, Option<BTreeSet<Step>>>>,
 }
 
 impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
-    fn new(universe: &'u Universe<'a>, open: &'o dyn Fn(PackageId) -> bool, left: usize) -> Self {
+    fn new(
+        universe: &'u Universe<'a>,
+        open: &'o dyn Fn(PackageId) -> bool,
+        left: usize,
+        before: Option<BTreeMap<Step, PackageId>>,
+    ) -> Self {
         Choices {
             universe,
             open,
@@ -452,6 +483,8 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
             provided: BTreeMap::new(),
             forbidding: BTreeMap::new(),
             left: Cell::new(left),
+            before,
+            outside: RefCell::new(BTreeMap::new()),
         }
     }
 
@@ -607,9 +640,34 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         Ok(self.against(candidate, false)?.is_empty())
     }
 
+    /// Whether `candidate`, for `name`, fits beside every choice made but
+    /// those set aside for `name` ([`Choices::aside`])
+    /// (`install-if/a-package-s-dependency-does-not-keep-a-name-its-condition-names-from-its-best-candidate`).
+    fn fits_for(
+        &self,
+        requested: &BTreeMap<NameId, &Dependency>,
+        name: NameId,
+        candidate: PackageId,
+    ) -> Work<bool> {
+        for other in self.against(candidate, false)? {
+            if !self.aside(requested, other, name)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     /// The chosen package that answers `name` already, if one does: the
-    /// best of those providing it.
-    fn answering(&self, name: NameId) -> Work<Option<PackageId>> {
+    /// best of those providing it. A choice set aside for `name`
+    /// ([`Choices::aside`]) answers it only where it is `best`, `name`'s best
+    /// candidate, which it would take in any case
+    /// (`install-if/a-package-s-dependency-does-not-answer-a-name-its-condition-names`).
+    fn answering(
+        &self,
+        requested: &BTreeMap<NameId, &Dependency>,
+        name: NameId,
+        best: Option<PackageId>,
+    ) -> Work<Option<PackageId>> {
         let universe = self.universe;
         let Some(chosen) = self.provided.get(&name) else {
             return Ok(None);
@@ -618,6 +676,9 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         for &package in chosen {
             let candidate = universe.package(package);
             self.spend(candidate.provides.len().saturating_add(1))?;
+            if Some(package) != best && self.aside(requested, package, name)? {
+                continue;
+            }
             providing.push((package, candidate.candidacy(name).flatten()));
         }
         Ok(universe.best(providing).map(|(package, _)| package))
@@ -686,7 +747,9 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                     continue;
                 }
                 for earlier in self.steps_except(other, step)? {
-                    if self.stands(requested, earlier, other, step)? {
+                    if self.stands(requested, earlier, other, step)?
+                        || !self.overrides(requested, step, earlier)?
+                    {
                         continue;
                     }
                     self.remove(earlier)?;
@@ -753,6 +816,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                 let held = self.holds_against(best, other)?;
                 for earlier in self.steps_except(other, step)? {
                     if self.stands(requested, earlier, other, step)?
+                        || !self.overrides(requested, step, earlier)?
                         || (held && !self.reaches_around(requested, step, earlier)?)
                     {
                         continue;
@@ -991,14 +1055,24 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
             .entries()
             .filter(|entry| !entry.is_conflict())
             .filter_map(|entry| universe.id(entry.name()));
-        self.reached_from(roots, None)
+        self.reached_from(roots, Walk::Choices)
     }
 
     /// The package the walk through the choices takes for `name`: its
     /// choice, or else its best candidate. A name's choice is always a
     /// candidate for it.
     fn taken(&self, name: NameId) -> Work<Option<PackageId>> {
-        if let Some(&chosen) = self.by_step.get(&Step::Name(name)) {
+        self.taken_in(&self.by_step, name)
+    }
+
+    /// The package a walk through `choices` takes for `name`, as
+    /// [`Choices::taken`] does through the choices made.
+    fn taken_in(
+        &self,
+        choices: &BTreeMap<Step, PackageId>,
+        name: NameId,
+    ) -> Work<Option<PackageId>> {
+        if let Some(&chosen) = choices.get(&Step::Name(name)) {
             return Ok(Some(chosen));
         }
         Ok(self.ranked(name)?.first().copied())
@@ -1020,28 +1094,124 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         let (Step::Name(name), Step::Name(avoid)) = (step, earlier) else {
             return Ok(true);
         };
-        match self.reached_back(requested, name, avoid)? {
+        match self.reached_back(requested, name, Some(avoid))? {
             Some(reached) => Ok(reached),
             None => Ok(self
-                .reached_from(requested.keys().copied(), Some(avoid))?
+                .reached_from(requested.keys().copied(), Walk::Avoiding(avoid))?
                 .contains(&step)),
         }
     }
 
+    /// Whether the choice of `package` is set aside for `name`
+    /// ([`Choices::set_aside`]). Such a choice steers no choice of `name`:
+    /// it does not answer it, keep a candidate for it from fitting, or
+    /// override its choice. It does where the walk reaches it outside
+    /// such packages as well, after the name or not
+    /// (`install-if/a-dependency-required-outside-the-condition-answers-a-name-it-names`),
+    /// and the walk goes only through the choices: a candidate not chosen
+    /// and a package whose condition does not hold lead nowhere
+    /// (`install-if/a-dependency-reached-only-through-a-candidate-not-chosen-does-not-answer-a-name-the-condition-names`,
+    /// `install-if/a-dependency-reached-through-a-condition-that-never-holds-does-not-answer-a-name-another-condition-names`,
+    /// `install-if/a-dependency-of-a-package-reached-as-a-candidate-not-chosen-does-not-answer-a-name-its-condition-names`).
+    fn aside(
+        &self,
+        requested: &BTreeMap<NameId, &Dependency>,
+        package: PackageId,
+        name: NameId,
+    ) -> Work<bool> {
+        let steps = self.steps_except(package, Step::Name(name))?;
+        self.set_aside(requested, &steps, name)
+    }
+
+    /// Whether the choices for `steps` are set aside for `name`: the walk
+    /// that counted them, from the request through the choices the pass
+    /// before ended with, reaches none of them without entering a package
+    /// whose condition names `name` ([`Walk::Outside`]). It reached each,
+    /// as this pass chooses only for the steps it reached, so it reached
+    /// them only through such packages. Nor does the walk through the
+    /// choices as they stand, which may differ: `name`'s own choice, say,
+    /// may lead to them. The first pass, which counts every step, sets
+    /// nothing aside: no walk has said yet what the choices reach.
+    fn set_aside(
+        &self,
+        requested: &BTreeMap<NameId, &Dependency>,
+        steps: &[Step],
+        name: NameId,
+    ) -> Work<bool> {
+        let Some(before) = &self.before else {
+            return Ok(false);
+        };
+        if steps.is_empty() || self.universe.name(name).triggers.is_empty() {
+            return Ok(false);
+        }
+        if !self.outside.borrow().contains_key(&name) {
+            // Where the pass before chose no such package for its turn, its
+            // walk kept out of none, and reached every step counted.
+            let triggers = &self.universe.name(name).triggers;
+            self.spend(triggers.len())?;
+            let entered = triggers
+                .iter()
+                .any(|&trigger| before.contains_key(&Step::Turn(trigger)));
+            let reached = if entered {
+                Some(self.reached_over(before, requested.keys().copied(), Walk::Outside(name))?)
+            } else {
+                None
+            };
+            self.outside.borrow_mut().insert(name, reached);
+        }
+        let reached_before = self.outside.borrow().get(&name).is_none_or(|reached| {
+            reached
+                .as_ref()
+                .is_none_or(|reached| steps.iter().any(|step| reached.contains(step)))
+        });
+        if reached_before {
+            return Ok(false);
+        }
+        let mut now = None;
+        for &step in steps {
+            if let Step::Name(chosen_for) = step {
+                // Names alone lead to it, which enter no condition; or
+                // nothing does, and no walk reaches it.
+                match self.reached_back(requested, chosen_for, None)? {
+                    Some(true) => return Ok(false),
+                    Some(false) => continue,
+                    None => {}
+                }
+            }
+            if now.is_none() {
+                now = Some(self.reached_from(requested.keys().copied(), Walk::Outside(name))?);
+            }
+            if now.as_ref().is_some_and(|reached| reached.contains(&step)) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Whether `walk` keeps out of `turn`.
+    fn keeps_out(&self, walk: Walk, turn: PackageId) -> Work<bool> {
+        let Walk::Outside(name) = walk else {
+            return Ok(false);
+        };
+        let condition = &self.universe.package(turn).condition;
+        self.spend(condition.len())?;
+        Ok(condition.iter().any(|&(named, _)| named == name))
+    }
+
     /// What a search back from `name` settles of whether the walk from
     /// `requested`'s names through the choices, never entering `avoid`
-    /// ([`Choices::reached_from`]), reaches `name`, without walking all the
-    /// request reaches. `Some(true)` where names alone lead to it from the
-    /// request: the walk follows every name it reaches before any
-    /// package's condition. `Some(false)` where nothing leads to it, even
-    /// taking the condition of every chosen turn to hold that a package
-    /// leading on could complete. `None` where only such a turn could lead
-    /// to it, which only the walk settles.
+    /// where there is one ([`Choices::reached_from`]), reaches `name`,
+    /// without walking all the request reaches. `Some(true)` where names
+    /// alone lead to it from the request: the walk follows every name it
+    /// reaches before any package's condition. `Some(false)` where nothing
+    /// leads to it, even taking the condition of every chosen turn to hold
+    /// that a package leading on could complete. `None` where only such a
+    /// turn could lead to it, which only the walk settles.
     fn reached_back(
         &self,
         requested: &BTreeMap<NameId, &Dependency>,
         name: NameId,
-        avoid: NameId,
+        avoid: Option<NameId>,
     ) -> Work<Option<bool>> {
         let universe = self.universe;
         let mut seen: BTreeSet<NameId> = BTreeSet::new();
@@ -1070,7 +1240,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         loop {
             while let Some(current) = stack.pop() {
                 self.spend(1)?;
-                if current == avoid || !seen.insert(current) {
+                if Some(current) == avoid || !seen.insert(current) {
                     continue;
                 }
                 if requested.contains_key(&current) {
@@ -1106,11 +1276,22 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
     }
 
     /// The steps a walk from `roots` reaches through the choices, as
-    /// [`Choices::reached`], never entering `avoid`.
+    /// [`Choices::reached`], going where `walk` says.
     fn reached_from(
         &self,
         roots: impl IntoIterator<Item = NameId>,
-        avoid: Option<NameId>,
+        walk: Walk,
+    ) -> Work<BTreeSet<Step>> {
+        self.reached_over(&self.by_step, roots, walk)
+    }
+
+    /// The steps a walk from `roots` reaches through `choices`, as
+    /// [`Choices::reached_from`] through the choices made.
+    fn reached_over(
+        &self,
+        choices: &BTreeMap<Step, PackageId>,
+        roots: impl IntoIterator<Item = NameId>,
+        walk: Walk,
     ) -> Work<BTreeSet<Step>> {
         let universe = self.universe;
         let mut reached: BTreeSet<Step> = BTreeSet::new();
@@ -1124,17 +1305,20 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         loop {
             while let Some(name) = stack.pop() {
                 self.spend(1)?;
-                if Some(name) == avoid || !reached.insert(Step::Name(name)) {
+                if walk == Walk::Avoiding(name) || !reached.insert(Step::Name(name)) {
                     continue;
                 }
-                if let Some(chosen) = self.taken(name)? {
+                if let Some(chosen) = self.taken_in(choices, name)? {
                     live.insert(chosen);
                     stack.extend(depends(chosen)?);
                 }
             }
-            self.spend(self.by_step.len())?;
-            for (&step, &package) in &self.by_step {
-                if !matches!(step, Step::Turn(_)) || reached.contains(&step) {
+            self.spend(choices.len())?;
+            for (&step, &package) in choices {
+                if !matches!(step, Step::Turn(_))
+                    || reached.contains(&step)
+                    || self.keeps_out(walk, package)?
+                {
                     continue;
                 }
                 let mut completed = true;
@@ -1236,6 +1420,22 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         Ok(universe.name(name).real && !by_carried && self.answers(chosen, name, entry)?)
     }
 
+    /// Whether the choice for `step` may override the choice for `earlier`:
+    /// not where it is set aside for `earlier`'s name
+    /// ([`Choices::set_aside`])
+    /// (`install-if/a-package-s-dependency-does-not-override-the-choice-of-a-name-its-condition-names`).
+    fn overrides(
+        &self,
+        requested: &BTreeMap<NameId, &Dependency>,
+        step: Step,
+        earlier: Step,
+    ) -> Work<bool> {
+        let Step::Name(name) = earlier else {
+            return Ok(true);
+        };
+        Ok(!self.set_aside(requested, &[step], name)?)
+    }
+
     /// Whether `package` is a candidate for a name the condition of the
     /// turn `step` states: a package chosen for its turn overrides no
     /// choice that completes its condition
@@ -1252,6 +1452,19 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
             .iter()
             .any(|&(name, _)| universe.package(package).candidacy(name).is_some()))
     }
+}
+
+/// Where a walk through the choices ([`Choices::reached_from`]) goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Walk {
+    /// Wherever the choices lead.
+    Choices,
+    /// Wherever the choices lead but into the name: it takes no package
+    /// for it.
+    Avoiding(NameId),
+    /// Wherever the choices lead but into a package whose condition names
+    /// the name.
+    Outside(NameId),
 }
 
 /// Which index an entry of a chosen package goes in.

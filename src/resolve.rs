@@ -355,7 +355,22 @@
 //! best candidate that fits beside the choices made; a package with a
 //! condition is chosen once the choices complete its condition
 //! (`install-if/a-condition-that-will-hold-steers-an-earlier-choice`). A
-//! later choice overrides an earlier one it cannot stand beside: one it
+//! choice that a walk from the request through the choices reaches only
+//! through packages whose condition names a name steers no choice of that
+//! name: it does not answer it
+//! (`install-if/a-package-s-dependency-does-not-answer-a-name-its-condition-names`),
+//! keep its best candidate from fitting
+//! (`install-if/a-package-s-dependency-does-not-keep-a-name-its-condition-names-from-its-best-candidate`),
+//! or override its choice
+//! (`install-if/a-package-s-dependency-does-not-override-the-choice-of-a-name-its-condition-names`).
+//! The walk goes through each name's choice, or its best candidate where it
+//! has none, and into the packages chosen for their condition where the
+//! packages it reaches complete it
+//! (`install-if/a-dependency-reached-only-through-a-candidate-not-chosen-does-not-answer-a-name-the-condition-names`,
+//! `install-if/a-dependency-reached-through-a-condition-that-never-holds-does-not-answer-a-name-another-condition-names`);
+//! a choice it reaches otherwise as well steers as any other
+//! (`install-if/a-dependency-required-outside-the-condition-answers-a-name-it-names`).
+//! A later choice overrides an earlier one it cannot stand beside: one it
 //! forbids (`conflicts/a-conflict-of-a-later-name-steers-an-earlier-choice`),
 //! or one every candidate of a dependency of it clashes with
 //! (`decision-order/a-later-name-whose-best-candidate-needs-a-candidate-steers-an-earlier-one`),
@@ -684,6 +699,10 @@
 //!   A package whose condition holds waits for the decision of a name it
 //!   provides at a version
 //!   (`install-if/a-package-whose-condition-holds-waits-for-the-decision-of-a-name-it-provides`).
+//!   A package whose condition holds, and which needs through another
+//!   package one holding a name the package completing its condition holds,
+//!   is installed, and the request refused
+//!   (`install-if/a-dependency-further-down-holding-a-name-the-condition-s-package-holds-refuses-the-request`).
 //! - **Choices steered by names decided later.** apk follows these, and
 //!   ferrata does not:
 //!   - a requested name some package carries is decided before a name a

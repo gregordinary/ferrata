@@ -101,6 +101,24 @@ and in what way.
   line of fewer than two bytes is a blank line, and the record before it
   is read. No answer over Alpine measured changes: every index of Alpine
   v3.23, v3.24, v3.25 and edge ends with a blank line.
+- A preliminary choice that the walk from the request through the
+  choices reaches only through packages whose `install_if` condition
+  names a name no longer steers the choice of that name: it does not
+  answer the name, keep its best candidate from being chosen, or override
+  its choice, as apk-tools 3.0.13 lets none do. A package's dependency,
+  chosen before the name, answered it, so that the package's own
+  dependency completed its condition. Over Alpine v3.25, every name
+  alone, one answer changes, to apk's: `dracut-tests` installs
+  `dnsmasq-dnssec` for `dnsmasq`, where it installed
+  `dnsmasq-dnssec-dbus` and `networkmanager-dnsmasq`; 31 names are
+  answered otherwise than apk answers them, where 32 were. Over Alpine
+  v3.25, 2,000 layered pairs, 2,000 whose root is installed from v3.24,
+  and 2,000 such pairs whose request also upgrades the first name, one
+  answer changes, to apk's: a pair asking for `dracut-tests` over a root
+  from v3.24. Of 15,000 generated repositories
+  and requests, 228 are answered otherwise than apk-tools 3.0.13 answers
+  them, as before; of 1,000,000 more, 11 answers change, 8 of them to
+  apk's and none away from it.
 - A name the request or the world names takes its preliminary choice only
   where apk would choose it, so one provided only at no version without a
   priority is refused, as apk refuses it, though its one provider is the

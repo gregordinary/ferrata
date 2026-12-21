@@ -1,0 +1,43 @@
+[statement]
+The walk that tells whether a package's dependency is reached outside
+the package goes through the choices, not the order the preliminary
+choices are made in: `t`, whose condition names `n` and `D`, is a
+candidate for `Y`, reached as one before `n`, but `y1` ranks first and
+is chosen, so only `t`'s condition leads to `d2`. apk takes `d1` for
+`D`, and passes `t` over.
+
+[repository]
+P:top
+V:1
+D:Y n D
+
+P:n
+V:1
+
+P:y1
+V:1
+k:10
+p:Y
+
+P:t
+V:1
+p:Y
+D:d2
+i:n D
+
+P:d1
+V:1
+p:D=1
+
+P:d2
+V:1
+p:D=1
+
+[request]
+top
+
+[answer apk-tools 3.0.13-r0]
+install y1 1
+install n 1
+install d1 1
+install top 1

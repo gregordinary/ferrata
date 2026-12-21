@@ -1,0 +1,42 @@
+[statement]
+A package's dependency, which the walk for the preliminary choices
+reaches only through that package, does not override the choice of a
+name the package's condition names: `D` is chosen first, for `d1`; `t`,
+whose condition names `n` and `D`, needs `w1`, which forbids `d1`. apk
+keeps `d1`, installs `t` once `n` completes its condition, and refuses
+the request on `w1`'s conflict.
+
+[repository]
+P:top
+V:1
+D:D n
+
+P:n
+V:1
+
+P:d1
+V:1
+p:D=1
+
+P:d2
+V:1
+p:D=1
+
+P:t
+V:1
+D:w1
+i:n D
+
+P:w1
+V:1
+D:!d1
+
+[request]
+top
+
+[answer apk-tools 3.0.13-r0]
+| ERROR: unable to select packages:
+|   d1-1:
+|     breaks: w1-1[!d1]
+|     satisfies: top-1[D]
+refused

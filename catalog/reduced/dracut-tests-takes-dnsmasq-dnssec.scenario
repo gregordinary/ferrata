@@ -1,0 +1,62 @@
+[statement]
+Reduced from Alpine v3.25 (`main` and `community`, 2026-12-07), asked
+for `dracut-tests`. `networkmanager-dnsmasq`, whose condition names
+`networkmanager` and `dnsmasq`, is reached through `networkmanager`
+before `dnsmasq`, and needs `dnsmasq-dnssec-dbus`, which holds `dnsmasq`
+as `dnsmasq-dnssec`, listed first, does. apk installs `dnsmasq-dnssec`
+for `dnsmasq` and passes `networkmanager-dnsmasq` over
+(`install-if/a-package-s-dependency-does-not-answer-a-name-its-condition-names`).
+
+[repository]
+C:Q1aqeZJsusxuCYiK3xCvd+3Ii0az8=
+P:dnsmasq-dnssec
+V:2.93-r0
+A:x86_64
+p:dnsmasq=2.93-r0
+
+C:Q1M1Q3aAEseAsmZg0nAfULQMpIk5U=
+P:dnsmasq-dnssec-dbus
+V:2.93-r0
+A:x86_64
+p:dnsmasq=2.93-r0
+
+[repository]
+C:Q1Of1gMMhpR5F9U8AM+E4EyMRD80s=
+P:dracut-modules-network
+V:113-r0
+A:x86_64
+D:networkmanager-cli
+
+C:Q1HYhDDmfQspFRJ0ETkF9N9bjOy0Q=
+P:dracut-tests
+V:113-r0
+A:x86_64
+D:dracut-modules-network dnsmasq
+
+C:Q1YJedvuktNHyCfCinTQi3pq/Bg10=
+P:networkmanager
+V:1.58.1-r1
+A:x86_64
+
+C:Q1lf8+b+Y+SklvG8m+2t5QrJ1A+g0=
+P:networkmanager-cli
+V:1.58.1-r1
+A:x86_64
+D:networkmanager=1.58.1-r1
+
+C:Q1A1i5FZ8fpvDos7b6cAUEkQ7IdtA=
+P:networkmanager-dnsmasq
+V:1.58.1-r1
+A:x86_64
+D:dnsmasq-dnssec-dbus
+i:networkmanager=1.58.1-r1 dnsmasq
+
+[request]
+dracut-tests
+
+[answer apk-tools 3.0.13-r0]
+install networkmanager 1.58.1-r1
+install networkmanager-cli 1.58.1-r1
+install dracut-modules-network 113-r0
+install dnsmasq-dnssec 2.93-r0
+install dracut-tests 113-r0
