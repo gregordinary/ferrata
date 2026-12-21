@@ -383,6 +383,83 @@ struct Answering {
     forbidden: bool,
 }
 
+/// Whether some candidate for a name depends on a package: has a
+/// dependency on a name the package is a candidate for that admits it, the
+/// package itself aside, for [`Solve::tied`]. Each package is asked about
+/// once. A dependency admits every candidate at no version for its name or
+/// none of them ([`Record::admitted`]), so those are asked about once for
+/// each name: the first two candidates with a dependency admitting one are
+/// kept, of which one at least is not the package asked about.
+struct Wanted<'w, 'u, 'a> {
+    universe: &'u Universe<'a>,
+    /// The candidates' dependencies, by the name each names.
+    entries: &'w BTreeMap<NameId, Vec<(PackageId, &'a Dependency)>>,
+    /// The answer for each package asked about.
+    asked: BTreeMap<PackageId, bool>,
+    /// For each name asked about at no version, the first two candidates
+    /// with a dependency admitting a candidate for it at no version.
+    unversioned: BTreeMap<NameId, Vec<PackageId>>,
+}
+
+impl<'w, 'u, 'a> Wanted<'w, 'u, 'a> {
+    fn new(
+        universe: &'u Universe<'a>,
+        entries: &'w BTreeMap<NameId, Vec<(PackageId, &'a Dependency)>>,
+    ) -> Self {
+        Wanted {
+            universe,
+            entries,
+            asked: BTreeMap::new(),
+            unversioned: BTreeMap::new(),
+        }
+    }
+
+    /// Whether a candidate other than `package` depends on it.
+    fn wants(&mut self, package: PackageId) -> bool {
+        if let Some(&known) = self.asked.get(&package) {
+            return known;
+        }
+        let universe = self.universe;
+        let entries = self.entries;
+        let unversioned = &mut self.unversioned;
+        let wanted = universe
+            .package(package)
+            .provides
+            .iter()
+            .any(|&(provided, version)| {
+                let Some(on) = entries.get(&provided) else {
+                    return false;
+                };
+                if version.is_some() {
+                    return on.iter().any(|&(candidate, entry)| {
+                        candidate != package
+                            && universe.admits(Some(entry), provided, package, version)
+                    });
+                }
+                unversioned
+                    .entry(provided)
+                    .or_insert_with(|| {
+                        let mut first: Vec<PackageId> = Vec::new();
+                        for &(candidate, entry) in on {
+                            if first.len() == 2 {
+                                break;
+                            }
+                            if !first.contains(&candidate)
+                                && universe.admits(Some(entry), provided, package, None)
+                            {
+                                first.push(candidate);
+                            }
+                        }
+                        first
+                    })
+                    .iter()
+                    .any(|&candidate| candidate != package)
+            });
+        self.asked.insert(package, wanted);
+        wanted
+    }
+}
+
 #[derive(Debug)]
 struct Solve<'u, 'a: 'r, 'r> {
     universe: &'u Universe<'a>,
@@ -1862,31 +1939,28 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     /// a package up the chain of requirements that brought `name`
     /// ([`Solve::up_the_chain`]), or installed, or the only candidate left,
     /// for the request or the world.
+    ///
+    /// It asks about the candidates' dependencies name by name, and asks
+    /// whether a candidate depends on a package only of the packages that
+    /// would tie it, each once ([`Wanted`]), so that it costs the
+    /// candidates' dependencies, the requirements up the chain, and the
+    /// names of the packages it asks about, however many packages the
+    /// candidates' dependencies admit.
     fn tied(&self, name: NameId, candidates: &[(PackageId, Option<&'a Version>)]) -> bool {
         let universe = self.universe;
-        let named = candidates.iter().any(|&(candidate, _)| {
-            universe
-                .package(candidate)
-                .depends
-                .iter()
-                .any(|&(needed, _)| self.required_beside(needed, name))
-        });
-        if named {
+        // The candidates' dependencies, by the name each names.
+        let mut entries: BTreeMap<NameId, Vec<(PackageId, &'a Dependency)>> = BTreeMap::new();
+        for &(candidate, _) in candidates {
+            for &(needed, entry) in &universe.package(candidate).depends {
+                entries.entry(needed).or_default().push((candidate, entry));
+            }
+        }
+        if entries
+            .keys()
+            .any(|&needed| self.required_beside(needed, name))
+        {
             return true;
         }
-        // The packages a candidate depends on, itself aside.
-        let wanted: BTreeSet<PackageId> = candidates
-            .iter()
-            .flat_map(|&(candidate, _)| {
-                universe
-                    .package(candidate)
-                    .depends
-                    .iter()
-                    .flat_map(|&(needed, entry)| universe.admitted(needed, Some(entry)))
-                    .map(|(other, _)| other)
-                    .filter(move |&other| other != candidate)
-            })
-            .collect();
         // The packages left the only candidate apk would choose for a name
         // the request or the world names, as good as installed for it.
         let certain: BTreeSet<PackageId> = self
@@ -1908,21 +1982,22 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
         // request or the world holds ties it too, whether or not the
         // dependency admits that package
         // (`refusals/a-candidate-needing-a-version-of-a-name-a-requested-package-holds-is-passed-over`).
-        let held_for_outside = candidates.iter().any(|&(candidate, _)| {
-            universe
-                .package(candidate)
-                .depends
-                .iter()
-                .any(|&(needed, _)| {
-                    self.is_answered(needed)
-                        && universe.name(needed).providers.iter().any(|&(holder, _)| {
-                            self.fate(holder) == Fate::Installed && for_outside(holder)
-                        })
-                })
-        });
-        held_for_outside
-            || wanted.iter().any(|&other| for_outside(other))
-            || self.up_the_chain(name, &wanted)
+        let held_for_outside =
+            entries.keys().any(|&needed| {
+                self.is_answered(needed)
+                    && universe.name(needed).providers.iter().any(|&(holder, _)| {
+                        self.fate(holder) == Fate::Installed && for_outside(holder)
+                    })
+            });
+        if held_for_outside {
+            return true;
+        }
+        let mut wanted = Wanted::new(universe, &entries);
+        self.chosen
+            .iter()
+            .chain(&certain)
+            .any(|&package| for_outside(package) && wanted.wants(package))
+            || self.up_the_chain(name, |package| wanted.wants(package))
     }
 
     /// Whether a requirement on `named` comes from outside the candidates
@@ -1945,24 +2020,21 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             })
     }
 
-    /// Whether a package of `wanted` is up the chain of requirements that
-    /// brought `name`: one that stated a requirement on it, or the only
-    /// candidate of a name every candidate of which needs it, and so on
-    /// up. The chain goes on from the name a package installed was chosen
-    /// for, and from the name a single candidate not yet installed carries;
-    /// a package installed for its condition, which no requirement brought,
-    /// ends it.
+    /// Whether `wanted` holds for a package up the chain of requirements
+    /// that brought `name`: one that stated a requirement on it, or the
+    /// only candidate of a name every candidate of which needs it, and so
+    /// on up. The chain goes on from the name a package installed was
+    /// chosen for, and from the name a single candidate not yet installed
+    /// carries; a package installed for its condition, which no
+    /// requirement brought, ends it.
     ///
     /// The walk visits each name once, and costs at most the requirements
-    /// recorded so far; it stops at the first package of `wanted` it meets.
+    /// recorded so far; it stops at the first package `wanted` holds for.
     /// [`Solve::negated_above`] walks up the same requirements, and goes on
     /// from a package installed in the same way; it says where the two
     /// differ.
-    fn up_the_chain(&self, name: NameId, wanted: &BTreeSet<PackageId>) -> bool {
+    fn up_the_chain(&self, name: NameId, mut wanted: impl FnMut(PackageId) -> bool) -> bool {
         let universe = self.universe;
-        if wanted.is_empty() {
-            return false;
-        }
         let mut seen: BTreeSet<NameId> = BTreeSet::from([name]);
         let mut names = vec![name];
         while let Some(at) = names.pop() {
@@ -1982,7 +2054,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
                     }
                     Requirer::Request | Requirer::World => continue,
                 };
-                if wanted.contains(&package) {
+                if wanted(package) {
                     return true;
                 }
                 if let Some(next) = next
