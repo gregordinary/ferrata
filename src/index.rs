@@ -48,15 +48,43 @@
 //! - What apk reads and cannot use is a [`Flaw`] of the record, not an
 //!   error.
 //!
-//! What apk cannot read at all is an error: a line that is not a field, and
-//! a record without a version or without an identity checksum it can
-//! decode. apk stops reading an index there, keeping the records before it,
-//! and so does the reader: after an error the iterator ends. A caller that
-//! wants apk's answer keeps what came before; one that wants the whole index
-//! or nothing refuses it.
-//!
 //! A caller holding a record's fields rather than its text makes the record
 //! with [`Record::from_fields`], which reads them by the same rules.
+//!
+//! # Names apk does not load
+//!
+//! apk loads an index's record only where its name begins with an ASCII
+//! letter or digit, and holds nothing but those, `+`, `.`, `_` and `-`. It
+//! judges the name the record ends with, its last `P:`, and of that name the
+//! bytes before its first NUL. A record whose name is empty, begins with
+//! `+`, `.`, `_` or `-`, or holds a space, a carriage return, any other
+//! ASCII punctuation or control character, or a byte that is not ASCII is
+//! passed over, by apk and by [`read`]. It is passed over though it also
+//! lacks a version or an identity checksum, which in a record apk loads is
+//! an error. apk warns that the repository has that many malformed
+//! packages, and [`Records::malformed`] counts them.
+//!
+//! Only the record's own name is judged. A name it provides, depends on, or
+//! names in its condition may hold any byte, and so may the name of a
+//! record in an installed database: [`read_installed`] passes over none.
+//!
+//! # What apk cannot read
+//!
+//! What apk cannot read at all is an error: a line that is not a field, and
+//! a record without a version or without an identity checksum it can
+//! decode. The reader stops there: after an error the iterator ends. apk
+//! refuses the index, and with it every index it was given: it opens no
+//! database, and resolves nothing, whatever the other indexes hold. A
+//! caller that wants apk's answer refuses every repository where one of them
+//! gives an error.
+//!
+//! apk refuses an installed database it cannot read in the same way.
+//!
+//! apk reads a line too long for it otherwise. Every line of more than
+//! 131,072 bytes with its line feed is a format error to apk wherever it has
+//! been measured. A line of 131,072 bytes or a few fewer may be one too, or
+//! keep the record it ends from loading, depending on where in the text it
+//! falls. The reader reads a line of any length.
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
@@ -70,7 +98,8 @@ use crate::version::Version;
 use crate::{Dialect, Name, offset_of};
 
 /// Reads the records of an `APKINDEX`, in the order it states them, from
-/// its bytes, or from a `str` holding them.
+/// its bytes, or from a `str` holding them, passing over those whose names
+/// apk does not load from an index (see the [module](self) documentation).
 ///
 /// ```
 /// use ferrata::Dialect;
@@ -116,7 +145,9 @@ pub fn read_installed(dialect: Dialect, text: &(impl AsRef<[u8]> + ?Sized)) -> R
 ///
 /// Made by [`read`] and [`read_installed`]. Each item is a record and where
 /// it was read from, or the error that ends the reading. Once it has given
-/// an error, or `None`, it gives `None` for good.
+/// an error, or `None`, it gives `None` for good. An index's record whose
+/// name apk does not load is no item: the reader passes over it, and counts
+/// it ([`Records::malformed`]).
 #[derive(Debug, Clone)]
 pub struct Records<'a> {
     dialect: Dialect,
@@ -126,6 +157,8 @@ pub struct Records<'a> {
     /// The number of the next line, counting from one.
     line: usize,
     installed: bool,
+    /// The records passed over so far for their names.
+    malformed: usize,
     done: bool,
 }
 
@@ -137,8 +170,36 @@ impl<'a> Records<'a> {
             rest: text,
             line: 1,
             installed,
+            malformed: 0,
             done: false,
         }
+    }
+
+    /// The number of records read so far whose names apk does not load
+    /// from an index, which the reader has passed over: what apk counts
+    /// where it warns that a repository has that many malformed packages.
+    /// The module's documentation sets out which names those are. An
+    /// installed database's records are loaded whatever their names, so
+    /// [`read_installed`] counts none.
+    ///
+    /// The count grows as the records are read, and holds the whole index's
+    /// once the reading ends.
+    ///
+    /// ```
+    /// use ferrata::Dialect;
+    ///
+    /// let text = "C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=\nP:app\nV:1.0-r0\n\n\
+    ///             C:Q1BBBBBBBBBBBBBBBBBBBBBBBBBBB=\nP:.hidden\nV:1.0-r0\n\n\
+    ///             C:Q1CCCCCCCCCCCCCCCCCCCCCCCCCCC=\nP:a/b\n";
+    /// let mut records = ferrata::index::read(Dialect::V3_0, text);
+    /// let read = records.by_ref().collect::<Result<Vec<_>, _>>()?;
+    /// assert_eq!(read.len(), 1);
+    /// assert_eq!(read[0].record().name(), "app");
+    /// assert_eq!(records.malformed(), 2);
+    /// # Ok::<(), ferrata::index::ReadError>(())
+    /// ```
+    pub fn malformed(&self) -> usize {
+        self.malformed
     }
 
     /// Takes the next line, without its line feed, or `None` at the end.
@@ -158,63 +219,90 @@ impl<'a> Records<'a> {
         Some(line)
     }
 
+    /// Reads records until one that is not passed over for its name, an
+    /// error, or the end of the text.
     fn read_record(&mut self) -> Option<Result<Located, ReadError>> {
-        // Blank lines before a record separate it from the one before.
-        while self.rest.starts_with(b"\n") {
-            self.take_line();
-        }
-        if self.rest.is_empty() {
-            return None;
-        }
-        let start = offset_of(self.text, self.rest);
-        let first_line = self.line;
-        let mut builder = Builder::new(self.dialect);
-        let mut end = start;
-        let mut last_line = first_line;
-        while let Some(line) = self.take_line() {
-            if line.is_empty() {
-                // A blank line ends a record only once it has a name.
-                if builder.name.is_some() {
-                    break;
+        loop {
+            // Blank lines before a record separate it from the one before.
+            while self.rest.starts_with(b"\n") {
+                self.take_line();
+            }
+            if self.rest.is_empty() {
+                return None;
+            }
+            let start = offset_of(self.text, self.rest);
+            let first_line = self.line;
+            let mut builder = Builder::new(self.dialect);
+            let mut end = start;
+            let mut last_line = first_line;
+            while let Some(line) = self.take_line() {
+                if line.is_empty() {
+                    // A blank line ends a record only once it has a name.
+                    if builder.name.is_some() {
+                        break;
+                    }
+                    continue;
                 }
+                last_line = self.line.saturating_sub(1);
+                let fail = |kind| ReadError {
+                    kind,
+                    line: last_line,
+                    record_line: first_line,
+                };
+                let Some((&letter, value)) = line.split_first() else {
+                    return Some(Err(fail(ReadErrorKind::NotAField)));
+                };
+                let Some(value) = value.strip_prefix(b":") else {
+                    return Some(Err(fail(ReadErrorKind::NotAField)));
+                };
+                end = offset_of(self.text, self.rest);
+                if self.installed && matches!(letter, b'F' | b'M' | b'R' | b'a' | b'Z') {
+                    continue;
+                }
+                builder.field(letter, value, last_line);
+            }
+            // An index's record whose name apk does not load is passed over
+            // before anything else about it is judged.
+            if !self.installed
+                && builder
+                    .name
+                    .as_ref()
+                    .is_some_and(|name| !loads(name.as_bytes()))
+            {
+                self.malformed = self.malformed.saturating_add(1);
                 continue;
             }
-            last_line = self.line.saturating_sub(1);
-            let fail = |kind| ReadError {
-                kind,
-                line: last_line,
-                record_line: first_line,
+            return match builder.finish() {
+                // Fields with no name to end them are dropped, as apk drops
+                // them.
+                Err((ReadErrorKind::NoName, _)) => None,
+                finished => Some(
+                    finished
+                        .map(|record| Located {
+                            record,
+                            span: start..end,
+                            line: first_line,
+                        })
+                        .map_err(|(kind, line)| ReadError {
+                            kind,
+                            line: line.unwrap_or(last_line),
+                            record_line: first_line,
+                        }),
+                ),
             };
-            let Some((&letter, value)) = line.split_first() else {
-                return Some(Err(fail(ReadErrorKind::NotAField)));
-            };
-            let Some(value) = value.strip_prefix(b":") else {
-                return Some(Err(fail(ReadErrorKind::NotAField)));
-            };
-            end = offset_of(self.text, self.rest);
-            if self.installed && matches!(letter, b'F' | b'M' | b'R' | b'a' | b'Z') {
-                continue;
-            }
-            builder.field(letter, value, last_line);
-        }
-        match builder.finish() {
-            // Fields with no name to end them are dropped, as apk drops them.
-            Err((ReadErrorKind::NoName, _)) => None,
-            finished => Some(
-                finished
-                    .map(|record| Located {
-                        record,
-                        span: start..end,
-                        line: first_line,
-                    })
-                    .map_err(|(kind, line)| ReadError {
-                        kind,
-                        line: line.unwrap_or(last_line),
-                        record_line: first_line,
-                    }),
-            ),
         }
     }
+}
+
+/// Whether apk loads an index's record named `name`: whether the bytes
+/// before its first NUL, the part of a name apk judges, are an ASCII letter
+/// or digit and then nothing but those, `+`, `.`, `_` and `-`.
+fn loads(name: &[u8]) -> bool {
+    let judged = name.split(|&byte| byte == 0).next().unwrap_or_default();
+    let mut bytes = judged.iter();
+    bytes.next().is_some_and(u8::is_ascii_alphanumeric)
+        && bytes
+            .all(|&byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'.' | b'_' | b'-'))
 }
 
 /// A record made of `fields`, as [`read`] reads a record whose lines they
@@ -285,7 +373,8 @@ impl Located {
     /// through its last, with that line's line feed where it has one. An
     /// installed record's file lines are within it, and so are the fields
     /// before it that had no name to end them, with the blank lines
-    /// between.
+    /// between. A record passed over for its name is within no record's
+    /// span.
     pub fn span(&self) -> Range<usize> {
         self.span.clone()
     }

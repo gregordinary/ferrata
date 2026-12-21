@@ -1,14 +1,19 @@
 //! The record reader over arbitrary bytes: reading never panics, an index
 //! record writes back as the bytes it was read from (without its blank
 //! lines, and with a line feed added where the text ended without one),
-//! spans run in order without overlapping, nothing is read after an error,
+//! spans run in order without overlapping, with nothing but blank lines
+//! between them where no record was passed over for its name, an installed
+//! database passes over none, nothing is read after an error,
 //! a record made of a record's fields is that record, and each entry it
 //! depends on or is installed for, written as bytes, reads back as itself.
 //!
 //! The bytes are read both as an index and as an installed database. Where
 //! every line is a field, they are also made into a record field by field,
 //! which must give what the reader gives: the same record, the same error,
-//! or, where the reader passes over fields no `P:` ends, no name.
+//! or, where the reader passes over fields no `P:` ends, no name. Where the
+//! reader passes over a record whose name apk does not load from an index,
+//! and counts it, the record is made all the same, or refused for what else
+//! it lacks.
 
 #![no_main]
 
@@ -33,8 +38,13 @@ fuzz_target!(|text: &[u8]| {
         .collect();
     if let Some(fields) = fields {
         let made = Record::from_fields(Dialect::V3_0, fields.iter().copied());
-        match index::read(Dialect::V3_0, text).next() {
+        let mut index = index::read(Dialect::V3_0, text);
+        match index.next() {
             Some(read) => assert_eq!(made, read.map(index::Located::into_record)),
+            None if index.malformed() == 1 => assert!(
+                made.as_ref()
+                    .map_or_else(|error| error.kind() != ReadErrorKind::NoName, |_| true)
+            ),
             None => assert_eq!(
                 made.map_err(|error| error.kind()),
                 Err(ReadErrorKind::NoName)
@@ -42,20 +52,25 @@ fuzz_target!(|text: &[u8]| {
         }
     }
     for installed in [false, true] {
-        let records = if installed {
+        let mut records = if installed {
             index::read_installed(Dialect::V3_0, text)
         } else {
             index::read(Dialect::V3_0, text)
         };
         let mut end = 0;
         let mut failed = false;
-        for item in records {
+        let mut malformed = 0;
+        while let Some(item) = records.next() {
             assert!(!failed, "a record after an error");
+            // A record passed over for its name lies between two spans.
+            let passed_over = records.malformed() > malformed;
+            malformed = records.malformed();
+            assert!(!(installed && passed_over));
             match item {
                 Ok(located) => {
                     let span = located.span();
                     assert!(end <= span.start && span.start < span.end);
-                    assert!(text[end..span.start].iter().all(|&byte| byte == b'\n'));
+                    assert!(passed_over || text[end..span.start].iter().all(|&byte| byte == b'\n'));
                     if !installed {
                         let mut read: Vec<u8> = text[span.clone()]
                             .split(|&byte| byte == b'\n')

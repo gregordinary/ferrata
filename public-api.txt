@@ -150,6 +150,8 @@ impl core::marker::UnsafeUnpin for ferrata::index::ReadError
 impl core::panic::unwind_safe::RefUnwindSafe for ferrata::index::ReadError
 impl core::panic::unwind_safe::UnwindSafe for ferrata::index::ReadError
 pub struct ferrata::index::Records<'a>
+impl<'a> ferrata::index::Records<'a>
+pub fn ferrata::index::Records<'a>::malformed(&self) -> usize
 impl core::iter::traits::iterator::Iterator for ferrata::index::Records<'_>
 pub type ferrata::index::Records<'_>::Item = core::result::Result<ferrata::index::Located, ferrata::index::ReadError>
 pub fn ferrata::index::Records<'_>::next(&mut self) -> core::option::Option<Self::Item>

@@ -22,7 +22,7 @@ D:p b a
 [request]
 n
 
-[answer apk-tools 3.0.11-r0]
+[answer apk-tools 3.0.13-r0]
 remove x 1
 remove b 1
 remove a 1

@@ -27,7 +27,7 @@ D:python3~3.12
 a
 py
 
-[answer apk-tools 3.0.11-r0]
+[answer apk-tools 3.0.13-r0]
 install python3 3.14.10-r1
 install a 1
 install py 1.1-r9

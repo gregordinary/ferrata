@@ -99,7 +99,7 @@ D:libkleo=25.08.3-r0
 [request]
 messagelib-dev>25.08.3-r1
 
-[answer apk-tools 3.0.11-r0]
+[answer apk-tools 3.0.13-r0]
 remove gpgme-dev 1.24.2-r3
 upgrade kwallet 6.19.0-r0 6.26.0-r0
 upgrade kwallet-dev 6.19.0-r0 6.26.0-r0

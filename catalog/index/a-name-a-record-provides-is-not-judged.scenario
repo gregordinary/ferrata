@@ -1,0 +1,15 @@
+[statement]
+apk judges only the name of the record itself: a name it provides, depends
+on, or names in its condition may hold any byte. `app` provides `a/b`,
+and is installed for it.
+
+[repository]
+P:app
+V:1.0-r0
+p:a/b=1
+
+[request]
+a/b
+
+[answer apk-tools 3.0.13-r0]
+install app 1.0-r0

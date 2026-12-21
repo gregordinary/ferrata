@@ -1,0 +1,20 @@
+[statement]
+apk judges the name a record ends with, its last `P:`: this record is named
+`a/b`, and is not loaded, though its first `P:` names `ok`.
+
+[repository verbatim]
+C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=
+P:ok
+P:a/b
+V:1.0-r0
+p:marker=1
+
+[request]
+marker
+
+[answer apk-tools 3.0.13-r0]
+| WARNING: Repository repository-1/x86_64/APKINDEX.tar.gz has 1 malformed packages
+| ERROR: unable to select packages:
+|   marker (no such package):
+|     required by: world[marker]
+refused

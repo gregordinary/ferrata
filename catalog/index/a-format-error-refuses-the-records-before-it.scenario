@@ -1,0 +1,25 @@
+[statement]
+A record without a version is a format error, at which apk refuses the
+index, and with it every index it was given: it opens no database. The
+records before the error are not loaded.
+
+[repository verbatim]
+C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=
+P:ok
+V:1.0-r0
+
+C:Q1BBBBBBBBBBBBBBBBBBBBBBBBBBB=
+P:bad
+
+C:Q1CCCCCCCCCCCCCCCCCCCCCCCCCCC=
+P:after
+V:1.0-r0
+
+[request]
+ok
+
+[answer apk-tools 3.0.13-r0]
+| WARNING: opening repository-1/x86_64/APKINDEX.tar.gz: v2 database format error
+| ERROR: Refusing to use untrusted repository indexes: v2 database format error
+| ERROR: Failed to open apk database: v2 database format error
+refused

@@ -708,8 +708,10 @@ fn a_package_the_root_drops_is_named_as_its_change_names_it() {
     assert_eq!(resolution.source(&offered[0]), Some(Source::Installed));
 }
 
-// apk.static 3.0.9 resolves names that are not UTF-8 as it resolves any
-// other: each answer below is its own, to the same records.
+// apk resolves names that are not UTF-8 as it resolves any other. apk
+// 3.0.13 loads no package so named from an index, but takes such names as
+// names a package provides, depends on or names in its condition: each answer
+// below is its own, to the same records.
 
 /// The records of an index's bytes, each `P:` line given an identity of its
 /// own.
@@ -743,19 +745,19 @@ fn installs(records: &[Record], request: &Request) -> Vec<String> {
 
 #[test]
 fn names_that_are_not_utf8_are_names_byte_for_byte() {
-    let records = records_of(b"P:a\xff\nV:1.0-r0\n\nP:a\xfe\nV:2.0-r0\n\nP:b\nV:1.0-r0\nD:a\xfe\n");
+    let records = records_of(
+        b"P:x1\nV:1.0-r0\np:a\xff=1.0-r0\n\nP:x2\nV:2.0-r0\np:a\xfe=2.0-r0\n\n\
+          P:b\nV:1.0-r0\nD:a\xfe\n",
+    );
     assert_eq!(
         installs(&records, &request_of(&[b"b"])),
-        [r"a\xfe-2.0-r0", "b-1.0-r0"]
+        ["x2-2.0-r0", "b-1.0-r0"]
     );
+    assert_eq!(installs(&records, &request_of(&[b"a\xff"])), ["x1-1.0-r0"]);
+    let records = records_of(b"P:x1\nV:1.0-r0\np:a\xff=1.0-r0\n\nP:t\nV:1.0-r0\ni:a\xff\n");
     assert_eq!(
         installs(&records, &request_of(&[b"a\xff"])),
-        [r"a\xff-1.0-r0"]
-    );
-    let records = records_of(b"P:a\xff\nV:1.0-r0\n\nP:t\nV:1.0-r0\ni:a\xff\n");
-    assert_eq!(
-        installs(&records, &request_of(&[b"a\xff"])),
-        [r"a\xff-1.0-r0", "t-1.0-r0"]
+        ["x1-1.0-r0", "t-1.0-r0"]
     );
     let records = records_of(b"P:p\nV:1.0-r0\np:x\xff=1.0\n\nP:b\nV:1.0-r0\nD:x\xff\n");
     assert_eq!(
@@ -780,7 +782,8 @@ fn a_refusal_writes_each_name_apart_from_every_other() {
         refusal.explanation().to_string(),
         "app-1.0-r0 is the only candidate left for app, required by the request"
     );
-    let records = records_of(b"P:app\nV:1.0-r0\nD:lib\\xff>=2\n\nP:lib\\xff\nV:1\n");
+    // apk refuses `app`: `y` provides `lib\xff`, the four bytes, at 1 alone.
+    let records = records_of(b"P:app\nV:1.0-r0\nD:lib\\xff>=2\n\nP:y\nV:1\np:lib\\xff=1\n");
     let resolver = Resolver::new(Dialect::V3_0).repository(&records);
     let refusal = resolver.resolve(&request_of(&[b"app"])).unwrap_err();
     assert_eq!(
@@ -789,7 +792,7 @@ fn a_refusal_writes_each_name_apart_from_every_other() {
     );
     assert_eq!(
         refusal.explanation().to_string(),
-        "lib\\\\xff-1 is ruled out: lib\\\\xff>=2, required by app-1.0-r0, does not admit it\n\
+        "y-1 is ruled out: lib\\\\xff>=2, required by app-1.0-r0, does not admit it\n\
          app-1.0-r0 is the only candidate left for app, required by the request"
     );
 }
@@ -805,11 +808,18 @@ fn a_byte_that_is_not_ascii_orders_after_every_one_that_is() {
         installs(&records, &request_of(&[b"\xff", b"x"])),
         ["p1-1", "p2-1"]
     );
-    // Two requested packages install in the order of their names.
-    let records = records_of(b"P:\xfflib\nV:1\n\nP:a\nV:1\n");
+    // Two requested names install in the order of the names: `c` before
+    // `b`, which provides `\xfflib`; and `d`, which provides `alib`, before
+    // `c`.
+    let records = records_of(b"P:b\nV:1\np:\xfflib=1\n\nP:c\nV:1\n");
     assert_eq!(
-        installs(&records, &request_of(&[b"\xfflib", b"a"])),
-        ["a-1", r"\xfflib-1"]
+        installs(&records, &request_of(&[b"\xfflib", b"c"])),
+        ["c-1", "b-1"]
+    );
+    let records = records_of(b"P:d\nV:1\np:alib=1\n\nP:c\nV:1\n");
+    assert_eq!(
+        installs(&records, &request_of(&[b"alib", b"c"])),
+        ["d-1", "c-1"]
     );
 }
 

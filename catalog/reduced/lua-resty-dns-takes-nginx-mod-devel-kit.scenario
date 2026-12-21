@@ -50,7 +50,7 @@ p:nginx-mod-devel-kit=1.31.1.1-r0
 [request]
 lua-resty-dns
 
-[answer apk-tools 3.0.11-r0]
+[answer apk-tools 3.0.13-r0]
 install nginx 1.30.6-r0
 install nginx-mod-devel-kit 1.30.6-r0
 install nginx-mod-http-lua 1.30.6-r0

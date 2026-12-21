@@ -40,7 +40,7 @@ b
 [request]
 c
 
-[answer apk-tools 3.0.11-r0]
+[answer apk-tools 3.0.13-r0]
 | ERROR: unable to select packages:
 |   f-2:
 |     breaks: d-2[b~2]

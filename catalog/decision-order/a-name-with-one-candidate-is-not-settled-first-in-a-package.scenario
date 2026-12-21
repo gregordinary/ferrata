@@ -22,7 +22,7 @@ D:x y
 [request]
 b
 
-[answer apk-tools 3.0.11-r0]
+[answer apk-tools 3.0.13-r0]
 install p1 1
 install p2 1
 install b 1

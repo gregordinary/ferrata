@@ -1,0 +1,19 @@
+[statement]
+A name apk loads begins with an ASCII letter, a capital included, or a
+digit, and holds `+`, `.`, `_` and `-` after it, each as often as it is
+written.
+
+[repository]
+P:7Zip
+V:1.0-r0
+
+P:a..b--c__d++e
+V:1.0-r0
+
+[request]
+7Zip
+a..b--c__d++e
+
+[answer apk-tools 3.0.13-r0]
+install 7Zip 1.0-r0
+install a..b--c__d++e 1.0-r0

@@ -13,22 +13,27 @@ use crate::format::{Action, Answer, Outcome, Repository, Scenario, Step, printed
 pub const BANNER: &str = "ferrata";
 
 /// The records of each of `scenario`'s repositories, in order, as ferrata
-/// reads them from the index apk is given: up to the first record that does
-/// not read, since apk stops reading an index at its first format error and
-/// keeps the records before it.
-pub fn repositories(scenario: &Scenario) -> Vec<Vec<Record>> {
+/// reads them from the index apk is given.
+///
+/// # Errors
+///
+/// Fails where an index holds what does not read, with a message naming the
+/// repository and the error: apk refuses every index then, and resolves
+/// nothing.
+pub fn repositories(scenario: &Scenario) -> Result<Vec<Vec<Record>>, String> {
     completed(scenario)
         .repositories
         .iter()
-        .map(|repository| {
+        .enumerate()
+        .map(|(at, repository)| {
             let text = match repository {
                 Repository::Records(records) => records_text(records),
                 Repository::Verbatim(text) => text.clone(),
             };
             index::read(Dialect::V3_0, &text)
-                .map_while(Result::ok)
-                .map(Located::into_record)
-                .collect()
+                .map(|item| item.map(Located::into_record))
+                .collect::<Result<_, _>>()
+                .map_err(|error| format!("repository-{}: {error}", at + 1))
         })
         .collect()
 }
@@ -123,9 +128,9 @@ pub fn written(answer: &Result<Resolution<'_>, Refusal>) -> Answer {
 }
 
 /// Resolves `scenario`, and gives `then` ferrata's answer and the records of
-/// the root's installed set; or, where the world or the request holds an
-/// entry that does not read, which apk refuses too, gives the answer that
-/// refuses it.
+/// the root's installed set; or, where an index holds what does not read, or
+/// the world or the request an entry that does not read, which apk refuses
+/// too, gives the answer that refuses it.
 ///
 /// # Errors
 ///
@@ -134,7 +139,10 @@ pub fn resolved<T>(
     scenario: &Scenario,
     then: impl FnOnce(&Result<Resolution<'_>, Refusal>, &[Record]) -> T,
 ) -> Result<Result<T, Answer>, String> {
-    let repositories = repositories(scenario);
+    let repositories = match repositories(scenario) {
+        Ok(repositories) => repositories,
+        Err(message) => return Ok(Err(refused(vec![message]))),
+    };
     let installed = installed(scenario)?;
     let completed = completed(scenario);
     let world = match entries(&completed.world) {

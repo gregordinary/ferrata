@@ -1,0 +1,21 @@
+[statement]
+apk loads an installed package whatever its name: `a/b`, which it would
+not load from an index, is installed, and answers `good`'s dependency.
+
+[repository]
+P:good
+V:1.0-r0
+D:a/b
+
+[installed]
+P:a/b
+V:1.0-r0
+
+[world]
+a/b
+
+[request]
+good
+
+[answer apk-tools 3.0.13-r0]
+install good 1.0-r0

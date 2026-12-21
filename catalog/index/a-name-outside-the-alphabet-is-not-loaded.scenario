@@ -1,0 +1,23 @@
+[statement]
+apk does not load an index's record whose name holds a byte other than an
+ASCII letter or digit, `+`, `.`, `_` and `-`: it warns that the repository
+has a malformed package, and nothing the record provides is offered. The
+record beside it loads.
+
+[repository]
+P:a/b
+V:1.0-r0
+p:marker=1
+
+P:good
+V:1.0-r0
+
+[request]
+marker
+
+[answer apk-tools 3.0.13-r0]
+| WARNING: Repository repository-1/x86_64/APKINDEX.tar.gz has 1 malformed packages
+| ERROR: unable to select packages:
+|   marker (no such package):
+|     required by: world[marker]
+refused

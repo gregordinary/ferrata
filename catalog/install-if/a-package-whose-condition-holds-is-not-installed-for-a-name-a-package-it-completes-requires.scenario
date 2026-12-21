@@ -27,7 +27,7 @@ D:b
 [request]
 a
 
-[answer apk-tools 3.0.11-r0]
+[answer apk-tools 3.0.13-r0]
 install y 1
 install b 3
 install z 1

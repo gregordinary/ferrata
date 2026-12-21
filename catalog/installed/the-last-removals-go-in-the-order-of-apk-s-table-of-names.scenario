@@ -34,7 +34,7 @@ D:so:a so:b
 [request]
 x
 
-[answer apk-tools 3.0.11-r0]
+[answer apk-tools 3.0.13-r0]
 remove app 1
 install x 1
 remove lb 1

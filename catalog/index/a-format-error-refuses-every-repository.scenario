@@ -1,0 +1,21 @@
+[statement]
+A format error in one repository's index refuses every repository: apk
+opens no database, and the first repository's `ok` is not offered though
+its index reads.
+
+[repository]
+P:ok
+V:1.0-r0
+
+[repository verbatim]
+C:Q1BBBBBBBBBBBBBBBBBBBBBBBBBBB=
+P:bad
+
+[request]
+ok
+
+[answer apk-tools 3.0.13-r0]
+| WARNING: opening repository-2/x86_64/APKINDEX.tar.gz: v2 database format error
+| ERROR: Refusing to use untrusted repository indexes: v2 database format error
+| ERROR: Failed to open apk database: v2 database format error
+refused

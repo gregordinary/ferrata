@@ -70,7 +70,7 @@ V:1.2.1-r1
 [request]
 akonadi-calendar
 
-[answer apk-tools 3.0.11-r0]
+[answer apk-tools 3.0.13-r0]
 install kitemmodels 6.26.0-r0
 install gnome-keyring 50.0-r0
 install qtkeychain 0.15.0-r0

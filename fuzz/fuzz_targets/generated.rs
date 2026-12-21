@@ -15,7 +15,8 @@ use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|input: &[u8]| {
     let scenario = generate::scenario(&mut Bytes::new(input));
-    let repositories = resolve::repositories(&scenario);
+    let repositories =
+        resolve::repositories(&scenario).unwrap_or_else(|error| panic!("{error}\n{scenario}"));
     let extra: Vec<_> = resolve::request(&scenario.request).into_iter().collect();
     let (installed, world) = properties::root(&repositories);
     let requests = properties::requests(&repositories, &extra);

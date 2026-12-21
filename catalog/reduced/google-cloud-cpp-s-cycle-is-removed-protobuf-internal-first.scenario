@@ -36,7 +36,7 @@ p:so:libgoogle_cloud_cpp_common.so.2=2.43.0 so:libgoogle_cloud_cpp_compute_stora
 [request]
 google-cloud-cpp-backupdr>2.43.0-r2
 
-[answer apk-tools 3.0.11-r0]
+[answer apk-tools 3.0.13-r0]
 install google-cloud-cpp-backupdr 2.47.0-r0
 remove google-cloud-cpp-rest-protobuf-internal 2.43.0-r2
 remove google-cloud-cpp 2.43.0-r2

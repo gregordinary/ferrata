@@ -16,16 +16,18 @@ and in what way.
 
 ### Changed
 
-- **Breaking.** `Dialect::V3_0` follows apk-tools 3.0.11, which Alpine
+- **Breaking.** `Dialect::V3_0` follows apk-tools 3.0.13, which Alpine
   v3.23, v3.24, v3.25 and edge ship, in place of 3.0.9:
-  `Dialect::measured_against` names 3.0.11, and a release shipping 3.0.9
-  or 3.0.10 is answered by 3.0.11's rules, its `Selection::is_measured`
-  false. The rules this entry and the next describe changed in apk-tools
-  3.0.10, and 3.0.11 answers every request measured as 3.0.10 does: every
-  recorded scenario, 15,000 generated repositories and requests, and over
-  Alpine v3.25, every name alone and 6,000 layered pairs, 4,000 of them
-  over a root installed from v3.24; the entries below give their
-  measurements against 3.0.10. A name provided at no version answers an
+  `Dialect::measured_against` names 3.0.13, and a release shipping 3.0.9,
+  3.0.10 or 3.0.11 is answered by 3.0.13's rules, its
+  `Selection::is_measured` false. The rules this entry and the next
+  describe changed in apk-tools 3.0.10. 3.0.11 and 3.0.13 answer every
+  request measured as 3.0.10 does, but for how 3.0.13 reads an index,
+  which the two entries after the next describe: every recorded scenario,
+  15,000 generated repositories and requests, and over Alpine v3.25,
+  every name alone and 6,000 layered pairs, 4,000 of them over a root
+  installed from v3.24; the entries below give their measurements against
+  3.0.10. A name provided at no version answers an
   entry stating no version, or one whose operator admits every ordering,
   and no other: not one admitting earlier versions, in a dependency, a
   request, a condition or a `!` entry. `Dependency::admits_no_version` and
@@ -55,6 +57,25 @@ and in what way.
   Of 15,000 generated
   repositories and requests, 276 are answered otherwise than apk-tools
   3.0.10 answers them, where 0.1.0 answered 306 otherwise than 3.0.9.
+- **Breaking.** A format error in an index refuses every index, as
+  apk-tools 3.0.13 refuses them: it opens no database, and resolves
+  nothing, where 3.0.11 stopped reading that index alone and kept the
+  records before the error. `index::read` still ends at the error, and a
+  caller that wants apk's answer now refuses every repository there, where
+  it kept the records read. No answer over Alpine measured changes: no
+  index Alpine serves holds a format error.
+- `index::read` passes over a record whose name apk-tools 3.0.13 does not
+  load from an index: a name that is empty, begins with a byte other than
+  an ASCII letter or digit, or holds a byte other than those, `+`, `.`,
+  `_` and `-`, judged up to its first NUL. It passes over such a record
+  though it also lacks a version or an identity checksum, as apk does,
+  where that was an error. `Records::malformed` counts the records passed
+  over, as apk counts them where it warns that a repository has malformed
+  packages. An installed database's records are read whatever their
+  names, as apk loads an installed package whatever its name, and so is a
+  record `Record::from_fields` makes. No answer over Alpine measured
+  changes: every name in the indexes of Alpine v3.23, v3.24, v3.25 and
+  edge is one apk loads.
 - A name the request or the world names takes its preliminary choice only
   where apk would choose it, so one provided only at no version without a
   priority is refused, as apk refuses it, though its one provider is the

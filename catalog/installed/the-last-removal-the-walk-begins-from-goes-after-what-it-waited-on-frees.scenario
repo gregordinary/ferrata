@@ -34,7 +34,7 @@ r
 [request]
 r>1
 
-[answer apk-tools 3.0.11-r0]
+[answer apk-tools 3.0.13-r0]
 upgrade r 1 2
 remove g 1
 remove guic 1

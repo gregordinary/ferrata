@@ -1,0 +1,18 @@
+[statement]
+apk does not load an index's record whose name begins with `+`, `.`, `_` or
+`-`, though each may follow the first byte: this one begins with `.`.
+
+[repository]
+P:.app
+V:1.0-r0
+p:marker=1
+
+[request]
+marker
+
+[answer apk-tools 3.0.13-r0]
+| WARNING: Repository repository-1/x86_64/APKINDEX.tar.gz has 1 malformed packages
+| ERROR: unable to select packages:
+|   marker (no such package):
+|     required by: world[marker]
+refused

@@ -19,7 +19,8 @@ fn every_resolution_holds_its_properties() {
     let mut resolved = 0;
     for seed in 0..CASES {
         let scenario = generate::scenario(&mut Rng::new(seed));
-        let repositories = resolve::repositories(&scenario);
+        let repositories =
+            resolve::repositories(&scenario).unwrap_or_else(|error| panic!("seed {seed}: {error}"));
         let extra: Vec<_> = resolve::request(&scenario.request).into_iter().collect();
         let (installed, world) = properties::root(&repositories);
         let requests = properties::requests(&repositories, &extra);

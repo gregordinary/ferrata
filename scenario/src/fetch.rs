@@ -106,15 +106,15 @@ pub const APK_STATIC: Pin = Pin {
     repository: "main",
     architecture: "x86_64",
     name: "apk-tools-static",
-    version: "3.0.11-r0",
-    sha256: "4ff4777bbf81fae583c3d1834241b4b959eb3d5afc2913e25a9758c0ecf75520",
+    version: "3.0.13-r0",
+    sha256: "b576ef28314c773c6e370336096cc9cc1d6002fb9b4ad4b3069da35e36a8de47",
 };
 
 /// The SHA-256 of `sbin/apk.static` in the [`APK_STATIC`] package, which
 /// the package fixes: what a fetched directory's `apk.static` is checked
 /// against before it runs ([`Layout::apk`]).
 pub const APK_STATIC_BINARY: &str =
-    "3ac2dd3d95f062ef932cd34f837a71f3640ef0b022a96f1232e67dcd9741db56";
+    "888c01c5bf5a12e93fb545691ddb7df0d2fb00d2f6ee7ba8de2fbc29f595fab4";
 
 /// The keys Alpine signs its indexes and packages with, as Alpine v3.25
 /// ships them, every architecture's.
@@ -611,7 +611,7 @@ mod tests {
                     .apk()
                     .unwrap()
                     .banner()
-                    .starts_with("apk-tools 3.0.11")
+                    .starts_with("apk-tools 3.0.13")
             );
         }
     }
@@ -641,7 +641,7 @@ mod tests {
     fn a_pin_names_its_file_on_the_mirror() {
         assert_eq!(
             APK_STATIC.url(),
-            "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/apk-tools-static-3.0.11-r0.apk"
+            "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/apk-tools-static-3.0.13-r0.apk"
         );
     }
 }

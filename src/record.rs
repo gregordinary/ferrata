@@ -81,6 +81,11 @@ impl Record {
     /// they are in an index; the [`index`](crate::index) module sets out how
     /// each is read.
     ///
+    /// The record is made whatever its name, as an installed database's
+    /// record is read. A record whose name apk does not load from an index,
+    /// which [`index::read`](crate::index::read) passes over, is made too,
+    /// and refused only for what else it lacks.
+    ///
     /// ```
     /// use ferrata::Dialect;
     /// use ferrata::record::{Flaw, Record};

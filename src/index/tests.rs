@@ -1,5 +1,6 @@
 use std::format;
 use std::string::{String, ToString};
+use std::vec;
 use std::vec::Vec;
 
 use super::*;
@@ -36,6 +37,14 @@ fn until_error(text: &str) -> (Vec<String>, ReadError) {
         }
     }
     panic!("{text:?} read without an error");
+}
+
+/// Every record of an installed database's bytes.
+fn installed(text: &[u8]) -> Vec<Record> {
+    read_installed(Dialect::V3_0, text)
+        .map(|item| item.map(Located::into_record))
+        .collect::<Result<_, _>>()
+        .unwrap()
 }
 
 fn names(dependencies: &[Dependency]) -> Vec<&Name> {
@@ -112,9 +121,15 @@ fn a_repeated_field_replaces_or_adds_to_the_one_before() {
 
 #[test]
 fn a_carriage_return_is_part_of_its_value() {
-    let record = record(&format!("{A}\nP:app\r\nV:1.0-r0\nD:a\r\n"));
-    assert_eq!(record.name(), "app\r");
+    let record = record(&format!("{A}\nP:app\nV:1.0-r0\r\nD:a\r\n"));
+    assert_eq!(record.version().as_bytes(), b"1.0-r0\r");
     assert_eq!(names(record.depends()), ["a\r"]);
+    // A name holding one is not loaded from an index (apk 3.0.13), and is
+    // from an installed database.
+    let text = format!("{A}\nP:app\r\nV:1.0-r0\n");
+    assert!(records(&text).unwrap().is_empty());
+    let installed = installed(text.as_bytes());
+    assert_eq!(installed[0].name(), "app\r");
 }
 
 #[test]
@@ -176,11 +191,23 @@ fn fields_without_a_name_at_the_end_are_dropped() {
 }
 
 #[test]
-fn an_empty_name_is_a_name() {
+fn an_empty_name_ends_a_record() {
+    // apk 3.0.13 does not load the first record from an index, its name
+    // being empty, and does not install `after` for `bad`: the empty name
+    // ended the record. An installed database keeps the empty name.
     let text = format!("{A}\nP:\nV:1.0-r0\np:bad=1\n\n{B}\nP:after\nV:2.0-r0\n");
-    let read = records(&text).unwrap();
-    assert_eq!(read.len(), 2);
-    assert_eq!(read[0].name(), "");
+    let mut index = read(Dialect::V3_0, &text);
+    let read: Vec<Record> = index
+        .by_ref()
+        .map(|item| item.unwrap().into_record())
+        .collect();
+    assert_eq!(read.len(), 1);
+    assert_eq!(read[0].name(), "after");
+    assert!(read[0].provides().is_empty());
+    assert_eq!(index.malformed(), 1);
+    let installed = installed(text.as_bytes());
+    assert_eq!(installed.len(), 2);
+    assert_eq!(installed[0].name(), "");
 }
 
 #[test]
@@ -396,7 +423,7 @@ fn a_record_made_of_its_fields_is_the_record_read() {
         // a carriage return, letters apk does not know, and a version
         // outside the grammar.
         format!("P:a\nV:1\n{A}\nP:b\nV:1.0b1-r0\nk:65546\nD:x  y=z\nD:\nI:5\r\n"),
-        format!("{A}\nP:\nV:1\np:x=1 y= z\ni:a i:b=\ni:c\nX:1\nx:1\no:src\nF:usr\nR:f\n"),
+        format!("{A}\nP:c\nV:1\np:x=1 y= z\ni:a i:b=\ni:c\nX:1\nx:1\no:src\nF:usr\nR:f\n"),
     ] {
         let read = records(&text).unwrap().remove(0);
         let made = Record::from_fields(Dialect::V3_0, fields_of(text.as_bytes())).unwrap();
@@ -457,16 +484,20 @@ fn records_of(text: &[u8]) -> Vec<Record> {
 
 #[test]
 fn a_name_that_is_not_utf8_is_read_byte_for_byte() {
-    // apk installs `a\xff` when asked for it, and for `b`, which needs it.
+    // apk 3.0.13 does not load `a\xff` from an index, and refuses `b`, which
+    // needs it; installed, `a\xff` answers `b`'s dependency.
     let text = b"C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=\nP:a\xff\nV:1.0-r0\nT:caf\xe9\n\n\
                  C:Q1BBBBBBBBBBBBBBBBBBBBBBBBBBB=\nP:b\nV:1.0-r0\nD:a\xff x\xed\xa0\x80>=1\n\
                  p:y\xc3=1 z\xc0\xaf\ni:a\xff\n";
+    let held = installed(text);
+    assert_eq!(held[0].name(), b"a\xff");
+    assert_eq!(held[0].name().to_str(), None);
+    assert_eq!(held[0].field(b'T'), Some(&b"caf\xe9"[..]));
+    assert!(held[0].is_installable());
     let records = records_of(text);
-    assert_eq!(records[0].name(), b"a\xff");
-    assert_eq!(records[0].name().to_str(), None);
-    assert_eq!(records[0].field(b'T'), Some(&b"caf\xe9"[..]));
-    assert!(records[0].is_installable());
-    let b = &records[1];
+    assert_eq!(records.len(), 1);
+    let b = &records[0];
+    assert_eq!(b, &held[1]);
     assert_eq!(names(b.depends()), [&b"a\xff"[..], b"x\xed\xa0\x80"]);
     let provided: Vec<&Name> = b.provides().iter().map(Provide::name).collect();
     assert_eq!(provided, [&b"y\xc3"[..], b"z\xc0\xaf"]);
@@ -474,7 +505,11 @@ fn a_name_that_is_not_utf8_is_read_byte_for_byte() {
     assert!(b.flaws().is_empty());
     // Each record writes back as the bytes it was read from, the last
     // gaining a line feed.
-    for located in read(Dialect::V3_0, text).map(Result::unwrap) {
+    let index = read(Dialect::V3_0, text);
+    for located in index
+        .chain(read_installed(Dialect::V3_0, text))
+        .map(Result::unwrap)
+    {
         let span = &text[located.span()];
         let written = located.record().as_bytes();
         assert_eq!(
@@ -506,15 +541,18 @@ fn a_version_holding_a_byte_that_is_not_utf8_is_kept_and_not_valid() {
 
 #[test]
 fn a_backslash_is_a_byte_like_any_other() {
-    // apk installs `a\xff`, the four bytes, and `a` followed by the byte
-    // 0xFF side by side, each when asked for it or through a dependency; and
-    // a package at `1.0\xff`, the four bytes, which it ranks as `1.0`
-    // followed by the byte 0xFF, taking whichever is listed first.
-    let records = records_of(
-        b"C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=\nP:a\\xff\nV:1.0\\xff\n\n\
-          C:Q1BBBBBBBBBBBBBBBBBBBBBBBBBBB=\nP:a\xff\nV:1.0\xff\n\n\
-          C:Q1CCCCCCCCCCCCCCCCCCCCCCCCCCC=\nP:d\nV:1\nD:a\\xff\n",
-    );
+    // apk 3.0.13 keeps `a\xff`, the four bytes, and `a` followed by the byte
+    // 0xFF installed side by side, the first answering `d`'s dependency; it
+    // loads neither from an index. apk.static 3.0.9 installed a package at
+    // `1.0\xff`, the four bytes, which it ranks as `1.0` followed by the byte
+    // 0xFF, taking whichever is listed first.
+    let text = b"C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=\nP:a\\xff\nV:1.0\\xff\n\n\
+                 C:Q1BBBBBBBBBBBBBBBBBBBBBBBBBBB=\nP:a\xff\nV:1.0\xff\n\n\
+                 C:Q1CCCCCCCCCCCCCCCCCCCCCCCCCCC=\nP:d\nV:1\nD:a\\xff\n";
+    let mut index = read(Dialect::V3_0, text);
+    assert_eq!(index.by_ref().map(Result::unwrap).count(), 1);
+    assert_eq!(index.malformed(), 2);
+    let records = installed(text);
     let (literal, byte) = (&records[0], &records[1]);
     assert_eq!(literal.name(), br"a\xff");
     assert_eq!(byte.name(), b"a\xff");
@@ -557,7 +595,7 @@ fn record_of(text: &[u8]) -> Record {
 #[test]
 fn a_letter_that_is_not_ascii_is_a_field_apk_does_not_know() {
     // apk cannot install a package with a field `\xff:` or `\xc3:`; at
-    // `é:`, two bytes before the colon, it stops reading the index.
+    // `é:`, two bytes before the colon, it refuses the index.
     for letter in [0xff, 0xc3, 0x80] {
         let text = [
             &b"C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=\nP:a\nV:1\n"[..],
@@ -592,4 +630,182 @@ fn an_installed_database_s_file_lines_may_hold_any_bytes() {
     let letters: Vec<u8> = record.fields().map(|(letter, _)| letter).collect();
     assert_eq!(letters, b"CPV");
     assert_eq!(located[1].record().name(), "b");
+}
+
+// apk.static 3.0.13 does not load an index's record whose name is outside
+// the alphabet the module documentation sets out: each reading below is its
+// answer to an index holding the record, with a record after it, beside an
+// installed database holding the same.
+
+/// The names `text` yields as an index, and how many records it passes over.
+fn loaded(text: &[u8]) -> (Vec<Vec<u8>>, usize) {
+    let mut index = read(Dialect::V3_0, text);
+    let names = index
+        .by_ref()
+        .map(|item| item.unwrap().record().name().as_bytes().to_vec())
+        .collect();
+    (names, index.malformed())
+}
+
+#[test]
+fn a_name_apk_does_not_load_is_passed_over() {
+    let long = "a".repeat(1024);
+    let passed_over: &[&[u8]] = &[
+        b"",
+        b"a/b",
+        b".app",
+        b"-app",
+        b"_app",
+        b"+app",
+        b".",
+        b"..",
+        b"a b",
+        b"a\tb",
+        b"a\rb",
+        b"a:b",
+        b"a=b",
+        b"a<b",
+        b"a>b",
+        b"a~b",
+        b"!a",
+        b"a*b",
+        b"a@b",
+        b"a\\b",
+        b"a,b",
+        b"a\x01b",
+        b"a\x7fb",
+        b"\xc3\xa9",
+        b"a\xc3\xa9",
+        b"a\x80",
+        b"a\xff",
+        b"\0ab",
+        b"\0",
+    ];
+    let kept: &[&[u8]] = &[
+        b"a",
+        b"1",
+        b"A",
+        b"1ab",
+        b"Ab",
+        b"aB",
+        b"a.b",
+        b"a..b",
+        b"a--b",
+        b"a__b",
+        b"a++b",
+        b"a.-b",
+        b"ab.",
+        b"ab-",
+        b"ab_",
+        b"ab+",
+        b"7zip",
+        b"py3-pip",
+        b"g++",
+        b"libstdc++-dev",
+        long.as_bytes(),
+        // apk judges the bytes before a NUL, and keeps every byte.
+        b"a\0b",
+        b"ab\0",
+        b"a\0/",
+    ];
+    for name in passed_over.iter().chain(kept) {
+        let text = [
+            A.as_bytes(),
+            b"\nP:",
+            name,
+            b"\nV:1.0-r0\n\n",
+            B.as_bytes(),
+            b"\nP:after\nV:1\n",
+        ]
+        .concat();
+        let (names, malformed) = loaded(&text);
+        let passed = passed_over.contains(name);
+        let expected: Vec<&[u8]> = if passed {
+            vec![b"after"]
+        } else {
+            vec![name, b"after"]
+        };
+        assert_eq!(names, expected, "{:?}", Name::from(*name));
+        assert_eq!(malformed, usize::from(passed), "{:?}", Name::from(*name));
+        // An installed database loads every name.
+        let held = installed(&text);
+        assert_eq!(held[0].name(), *name);
+    }
+}
+
+#[test]
+fn a_name_is_judged_before_what_the_record_lacks() {
+    // apk loads `after`, and reports no format error, where a record it
+    // passes over for its name has no version, no identity, or one that
+    // does not read; a line that is not a field is a format error all the
+    // same.
+    for record in [
+        format!("{A}\nP:a/b\np:x\n"),
+        "P:a/b\nV:1.0-r0\n".to_string(),
+        "C:xyz\nP:a/b\nV:1.0-r0\n".to_string(),
+        format!("{A}\nP:\n"),
+    ] {
+        let (names, malformed) = loaded(format!("{record}\n{B}\nP:after\nV:1\n").as_bytes());
+        assert_eq!(names, [b"after"], "{record:?}");
+        assert_eq!(malformed, 1, "{record:?}");
+    }
+    let (read, error) = until_error(&format!(
+        "{A}\nP:a/b\nV:1\nnot a field\n\n{B}\nP:after\nV:1\n"
+    ));
+    assert!(read.is_empty());
+    assert_eq!((error.kind(), error.line()), (ReadErrorKind::NotAField, 4));
+}
+
+#[test]
+fn the_name_a_record_ends_with_is_judged() {
+    let (names, malformed) = loaded(format!("{A}\nP:a/b\nP:ok\nV:1\n").as_bytes());
+    assert_eq!((names, malformed), (vec![b"ok".to_vec()], 0));
+    let (names, malformed) = loaded(format!("{A}\nP:ok\nP:a/b\nV:1\n").as_bytes());
+    assert_eq!((names, malformed), (Vec::<Vec<u8>>::new(), 1));
+}
+
+#[test]
+fn only_the_record_s_own_name_is_judged() {
+    // apk 3.0.13 installs `app` for a request for `a/b`, which it provides at
+    // 1; installs a provider of `a/b` for a package depending on it; and
+    // installs a package whose condition names `a/b` beside `app`.
+    let record = record(&format!("{A}\nP:app\nV:1.0-r0\np:a/b=1\nD:c/d\ni:e/f\n"));
+    let provided: Vec<&Name> = record.provides().iter().map(Provide::name).collect();
+    assert_eq!(provided, ["a/b"]);
+    assert_eq!(names(record.depends()), ["c/d"]);
+    assert_eq!(names(record.install_if()), ["e/f"]);
+}
+
+#[test]
+fn the_count_holds_the_records_passed_over_before_an_error() {
+    // apk warns of two malformed packages, then refuses the index.
+    let text = format!(
+        "{A}\nP:a/b\nV:1\n\n{B}\nP:ok\nV:1\n\n{A}\nP:.x\nV:1\n\n{B}\nP:bad\n\n{A}\nP:-y\nV:1\n"
+    );
+    let mut index = read(Dialect::V3_0, &text);
+    assert_eq!(index.next().unwrap().unwrap().record().name(), "ok");
+    assert_eq!(index.malformed(), 1);
+    assert_eq!(
+        index.next().unwrap().unwrap_err().kind(),
+        ReadErrorKind::NoVersion
+    );
+    assert_eq!(index.malformed(), 2);
+    assert!(index.next().is_none());
+    assert_eq!(index.malformed(), 2);
+    // An installed database counts none.
+    let database_text = format!("{A}\nP:a/b\nV:1\n");
+    let mut database = read_installed(Dialect::V3_0, &database_text);
+    assert!(database.next().unwrap().is_ok());
+    assert_eq!(database.malformed(), 0);
+}
+
+#[test]
+fn a_record_is_made_of_its_fields_whatever_its_name() {
+    for name in [&b""[..], b"a/b", b"app\r", b"a\xff", b".x"] {
+        let fields: [(u8, &[u8]); 3] = [(b'C', &A.as_bytes()[2..]), (b'P', name), (b'V', b"1")];
+        let made = Record::from_fields(Dialect::V3_0, fields).unwrap();
+        let text = [A.as_bytes(), b"\nP:", name, b"\nV:1\n"].concat();
+        assert_eq!(made, installed(&text).remove(0));
+        assert!(records_of(&text).is_empty());
+    }
 }

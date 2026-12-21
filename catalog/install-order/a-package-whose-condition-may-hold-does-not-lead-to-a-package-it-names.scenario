@@ -30,7 +30,7 @@ V:2
 [request]
 f
 
-[answer apk-tools 3.0.11-r0]
+[answer apk-tools 3.0.13-r0]
 install a 2
 install d 1
 install b 1
