@@ -1,0 +1,31 @@
+[statement]
+A choice the walk from the request through the choices reaches only
+through a name still answers it where none of the name's candidates apk
+would choose fits beside the choices, and it has one. `b` is `f`'s best
+candidate, at version 1, which `f` 2, required by the request, cannot stand
+beside; `e` provides `b` at no version, without a priority, and is chosen
+for `e`, which it needs, reached through `b`'s condition the first time
+and then only through `b`'s choice of `e`. `b` takes `e`.
+
+[repository]
+P:f
+V:2
+D:b
+
+P:e
+V:1
+p:b
+D:e
+i:b
+
+P:b
+V:1
+k:10
+p:f=1
+
+[request]
+f
+
+[answer apk-tools 3.0.13-r0]
+install e 1
+install f 2

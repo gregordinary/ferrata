@@ -155,6 +155,29 @@ and in what way.
   228 are answered otherwise than apk-tools 3.0.13 answers them, as
   before; of 1,000,000 more, 24 answers change, 8 of them to apk's and 4
   away from it.
+- A preliminary choice that the walk from the request through the choices
+  reaches only through a name itself no longer overrides that name's
+  choice, or answers the name or keeps its best candidate from fitting, as
+  apk-tools 3.0.13 lets none, unless the name has candidates apk would
+  choose and none of them fits beside the choices: such a choice would
+  steer the name only because the name's own choice leads to it. A package
+  chosen for a name and needing another, which then took the same package,
+  kept the first name's choice standing in every pass after the first. A
+  candidate fits in such a choice's place only where each dependency it
+  does not answer itself admits the choice made for the name it names.
+  Over Alpine v3.25, every name alone, no answer changes. Over Alpine
+  v3.25, 2,000 layered pairs, 2,000 whose root is installed from v3.24,
+  and 2,000 such pairs whose request also upgrades the first name, no
+  answer changes. Over postmarketOS v26.06 and Alpine v3.24, every name
+  alone, no answer changes. Of 15,000 generated repositories and requests,
+  223 are answered otherwise than apk-tools 3.0.13 answers them, where 228
+  were; of 1,000,000 more, 759 answers change, 703 of them to apk's and 46
+  away from it. A choice a conflict reached through its condition forbids
+  is kept, as apk keeps it, which the `resolve` module's documentation
+  listed as a difference. Where the name's best candidate cannot stand
+  beside the choice, made the time before, of a name the walk reaches the
+  name through, apk lets the choice answer the name still, and the
+  documentation lists that difference.
 - A name the request or the world names takes its preliminary choice only
   where apk would choose it, so one provided only at no version without a
   priority is refused, as apk refuses it, though its one provider is the

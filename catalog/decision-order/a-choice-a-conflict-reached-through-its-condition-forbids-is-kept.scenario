@@ -1,9 +1,16 @@
 [statement]
-Observed; the rule is not yet known. `c` needs `b`; `b` 3, the best
-candidate, provides `w` and `so:x`, with a priority of 1, and has the
-condition `a<2`; `b` 2 needs `so:x`. `a` 3, in the second repository,
-forbids `so:x` and needs `w`; `a` 2 needs `a` and provides `so:x` at
-version 1. apk installs `b` 3.
+A choice a conflict reached through its condition forbids is kept, where
+after the first time the walk from the request through the choices
+reaches the conflict only through the name the choice is for: as
+`a-choice-the-walk-reaches-only-through-a-name-does-not-override-its-choice`.
+`c` needs `b`; `b` 3, the best candidate, provides `w` and `so:x`, with a
+priority of 1, and has the condition `a<2`; `b` 2 needs `so:x`. `a` 3, in
+the second repository, forbids `so:x` and needs `w`; `a` 2 needs `a` and
+provides `so:x` at version 1. The first time, the walk reaches `a` through
+`b` 3's condition, and `a`'s choice of `a` 3 overrides `b`'s choice of
+`b` 3: `b` takes `b` 2. After that, the walk reaches `a` only through `b`'s
+choice of `b` 2, which needs `so:x`, which `a` 2 provides, and `b` keeps
+`b` 3.
 
 [repository]
 P:c

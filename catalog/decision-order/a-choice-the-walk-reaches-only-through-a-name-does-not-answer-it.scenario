@@ -1,0 +1,31 @@
+[statement]
+A choice the walk from the request through the choices reaches only
+through a name does not answer that name. `c`'s condition names `b`, so the
+walk reaches `b` and chooses `b`, which provides `v` and `w` and needs
+`w`; `v` takes `b` the first time. After that, the walk counts `w` only
+because `v`'s choice of `b` needs it, and `b`, chosen again for `w`, would
+answer `v` only because `v`'s own choice leads to it: `v` takes its best
+candidate, `f`.
+
+[repository]
+P:b
+V:3
+k:10
+p:v=2 w
+D:w
+
+P:c
+V:2
+i:b
+
+P:f
+V:3
+p:v=3
+
+[request]
+c
+v
+
+[answer apk-tools 3.0.13-r0]
+install c 2
+install f 3

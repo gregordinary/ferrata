@@ -1,0 +1,41 @@
+[statement]
+In place of a choice the walk from the request through the choices
+reaches only through a name, a candidate fits where it answers a
+dependency of its own itself, though another choice is made for the name
+it names. `e`'s condition names `d`, which needs `c`, and `c` takes `c` 2;
+`b`, whose condition `c` 2 completes, is chosen, and `v` takes it the first
+time. After that, the walk reaches `b`'s turn only through `v`'s choice of
+it. `v`'s best candidate, `c` 1, needs `c` at version 1, which it answers
+itself: `v` takes it.
+
+[repository]
+P:e
+V:2
+i:d
+
+P:c
+V:2
+
+P:c
+V:1
+k:1
+p:v
+D:c=1
+
+P:d
+V:2
+D:c
+
+P:b
+V:2
+p:v
+D:c
+i:c>=2
+
+[request]
+v
+e
+
+[answer apk-tools 3.0.13-r0]
+install e 2
+install c 1

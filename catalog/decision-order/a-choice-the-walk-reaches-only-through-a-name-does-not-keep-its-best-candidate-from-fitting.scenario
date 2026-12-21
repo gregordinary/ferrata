@@ -1,0 +1,33 @@
+[statement]
+A choice the walk from the request through the choices reaches only
+through a name does not keep that name's best candidate from fitting. `e`'s
+condition names `c`, which is chosen; `c` provides `w` at version 2 and
+needs `f` 2 or later, and `f` 3, which provides `w` at version 3, cannot
+stand beside it, so `f` takes `f` 2, and `w` takes `c` the first time.
+After that, the walk reaches `c` and `f` only through `w`'s choice: `w`
+takes its best candidate, `f` 3, which `f` 2 does not keep from fitting.
+
+[repository]
+P:e
+V:2
+i:c
+
+P:f
+V:3
+p:w=3
+
+P:f
+V:2
+
+P:c
+V:1
+p:w=2
+D:f>=2 c
+
+[request]
+e
+w
+
+[answer apk-tools 3.0.13-r0]
+install e 2
+install f 3

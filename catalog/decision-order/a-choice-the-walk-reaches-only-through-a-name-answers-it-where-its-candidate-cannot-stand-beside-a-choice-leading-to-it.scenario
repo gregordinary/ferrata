@@ -1,0 +1,44 @@
+[statement]
+A choice the walk from the request through the choices reaches only
+through a name still answers it where the name's best candidate cannot
+stand beside the choice, made the time before, of a name the walk reaches
+it through. `d`'s condition names `b`, which is chosen and provides `a` at
+no version, and `a` takes it; `q` needs `so:x`, which takes `f`, which needs
+`a`. After that, the walk reaches `b` only through `a`'s choice of it, and
+reaches `a` only through `so:x`'s choice of `f`; `a`'s best candidate, `a`,
+provides `so:x` at no version, which `f`, providing it at a version, cannot
+stand beside. `a` keeps `b`.
+
+[repository]
+P:a
+V:2
+p:so:x
+
+P:f
+V:3
+p:so:x=3
+D:a
+
+P:d
+V:1
+i:b
+
+P:b
+V:2
+p:a
+D:b
+i:a
+
+P:q
+V:1
+D:so:x
+
+[request]
+d
+q
+
+[answer apk-tools 3.0.13-r0]
+install d 1
+install b 2
+install f 3
+install q 1

@@ -1,0 +1,39 @@
+[statement]
+A choice the walk from the request through the choices reaches only
+through a name does not answer a name provided only at no version, without
+a priority, which then has no candidate apk would choose. `a`'s condition
+names `d`, and `d`, which provides `so:x` and needs `d`, is chosen; `so:x`,
+which `f` needs, takes it the first time. After that, the walk reaches `d`
+only through `so:x`'s choice of it, and apk refuses the request.
+
+[repository]
+P:a
+V:1
+i:d
+
+P:d
+V:2
+p:so:x
+D:d
+
+P:f
+V:1
+p:v=1
+D:so:x
+
+P:b
+V:3
+p:so:x
+
+[request]
+v
+a
+
+[answer apk-tools 3.0.13-r0]
+| ERROR: unable to select packages:
+|   so:x (virtual):
+|     note: please select one of the 'provided by'
+|           packages explicitly
+|     provided by: d b
+|     required by: f-1[so:x]
+refused

@@ -1,0 +1,26 @@
+[statement]
+A choice the walk from the request through the choices reaches only
+through a name does not override that name's choice. `f` 1 needs `a`, whose
+`!` entry forbids `f` 3, which provides `e` at version 3. The first time,
+`a`'s choice overrides `f`'s choice of `f` 3, and `f` takes `f` 1. After
+that, the walk reaches `a` only through `f`'s choice of `f` 1, and `f`
+keeps `f` 3.
+
+[repository]
+P:a
+V:1
+D:!e>=2
+
+P:f
+V:3
+p:e=3
+
+P:f
+V:1
+D:a
+
+[request]
+f
+
+[answer apk-tools 3.0.13-r0]
+install f 3

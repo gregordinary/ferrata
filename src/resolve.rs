@@ -379,6 +379,16 @@
 //! and a choice it reaches only through packages whose condition names a
 //! name the choice holds steers no name at all
 //! (`install-if/a-choice-reached-only-through-conditions-it-completes-answers-no-name`).
+//! Nor does a choice it reaches only through a name itself override that
+//! name's choice
+//! (`decision-order/a-choice-the-walk-reaches-only-through-a-name-does-not-override-its-choice`),
+//! or answer the name or keep its best candidate from fitting, unless the
+//! name has candidates apk would choose and none of them fits
+//! (`decision-order/a-choice-the-walk-reaches-only-through-a-name-does-not-answer-it`,
+//! `decision-order/a-choice-the-walk-reaches-only-through-a-name-answers-it-where-no-candidate-fits`);
+//! such a candidate fits only where its dependencies admit the choices made
+//! for the names they name
+//! (`decision-order/a-candidate-whose-dependency-refuses-a-choice-does-not-replace-a-choice-reached-only-through-the-name`).
 //! A later choice overrides an earlier one it cannot stand beside: one it
 //! forbids (`conflicts/a-conflict-of-a-later-name-steers-an-earlier-choice`),
 //! or one every candidate of a dependency of it clashes with
@@ -742,6 +752,11 @@
 //!     (`decision-order/a-name-takes-the-first-package-chosen-that-provides-it`),
 //!     over postmarketOS too
 //!     (`reduced/postmarketos-base-ui-plasma-over-postmarketos-takes-oo7-server-beside-kwallet`);
+//!   - a choice the walk through the choices reaches only through a name
+//!     answers it still where the name's best candidate cannot stand
+//!     beside the choice, made the time before, of a name the walk reaches
+//!     it through
+//!     (`decision-order/a-choice-the-walk-reaches-only-through-a-name-answers-it-where-its-candidate-cannot-stand-beside-a-choice-leading-to-it`);
 //!   - where the preliminary choices do not settle, apk passes over a
 //!     candidate needing what it forbids
 //!     (`decision-order/choices-that-do-not-settle-pass-over-a-candidate-needing-what-it-forbids`),
@@ -771,8 +786,6 @@
 //!   - a requested name taking the provider of a requested name packages
 //!     only provide
 //!     (`decision-order/a-requested-name-keeps-its-best-candidate-beside-a-requested-provided-name`);
-//!   - a choice steered by a conflict reached through its condition
-//!     (`decision-order/a-choice-a-conflict-reached-through-its-condition-forbids-is-kept`);
 //!   - a choice made where the walk for the preliminary choices goes into a
 //!     package's dependencies again, through another name the package
 //!     provides, while it walks them
