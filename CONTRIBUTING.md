@@ -259,18 +259,26 @@ known differences until ferrata follows it.
   that follows dependencies keeps an explicit stack, since a closure can be
   thousands of packages deep. Reading is linear in its input. A
   resolution, its install order and its changes over an installed set
-  cost at most time quadratic in the records, with the logarithm of the
-  maps they keep; an explanation, time linear in them.
+  cost at most time quadratic in the records' entries (each record, and
+  each name it provides, depends on, forbids or names in its condition),
+  with the logarithm of the maps they keep; an explanation, time linear
+  in them.
   - The solver searches nothing. Its preliminary choices count their
     work, each package, name and entry they look at, against a budget of
     `8 * (records + 128)^2`, and end where they spend it, as choices that
     do not settle end. A change to them counts the work it adds, so that
     the count bounds their time; the budget is sized so that no request
-    measured comes within a tenth of it. The decisions the solver makes
-    after its preliminary choices come to each name and each turn a
-    bounded number of times, and what it does for each, and for each
-    requirement it applies and each package it installs or rules out,
-    costs at most time linear in the records over a resolution.
+    measured comes within a tenth of it.
+  - The decisions the solver makes after its preliminary choices come to
+    each name and each turn a bounded number of times. A package is a
+    candidate for every name it provides, so what a decision asks of a
+    candidate's dependencies and `!` entries is asked again at each such
+    decision: whether a dependency admits a package not ruled out, and how
+    many, and whether a `!` entry leaves a name required nothing apk would
+    choose. Each keeps its place among the providers of the name the
+    entry names, or a count it lowers as packages are ruled out, so that
+    it looks at each provider once over a resolution, however many
+    decisions ask it.
   - The install order follows apk's rule, which has each package placed
     read each package whose condition names a name it provides; the walk
     keeps, for each condition entry, how far through a name's packages it
