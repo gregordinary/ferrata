@@ -9,7 +9,9 @@ ferrata to.
 
 Every relation is `apk version -t`'s answer and every refusal `apk version
 -c`'s, from apk.static 3.0.9 (`apk-tools 3.0.9-r0, compiled for x86_64`),
-recorded on 2026-11-09.
+recorded on 2026-11-09. apk.static 3.0.13 (`apk-tools 3.0.13-r0, compiled
+for x86_64`), which the dialect follows, gives every one of them alike,
+checked on 2026-12-20.
 
 The strings come from three places:
 

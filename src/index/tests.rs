@@ -8,8 +8,9 @@ use crate::Name;
 use crate::dependency::DependencyErrorKind;
 use crate::version::VersionErrorKind;
 
-// Every reading below is apk.static 3.0.9's, measured by giving it an index
-// holding the records and asking it to install the packages.
+// Every reading below is apk.static's, measured by giving it an index
+// holding the records and asking it to install the packages: 3.0.9's where
+// it names no other release.
 
 const A: &str = "C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 const B: &str = "C:Q1BBBBBBBBBBBBBBBBBBBBBBBBBBB=";
@@ -465,9 +466,10 @@ fn fields_that_make_no_record_are_refused_as_the_reader_refuses_them() {
     );
 }
 
-// apk.static 3.0.9 reads every field as bytes, and holds none to UTF-8: each
-// reading below is its answer to an index or a database holding bytes that
-// are not UTF-8.
+// apk.static reads every field as bytes, and holds none to UTF-8: each
+// reading below is apk-tools 3.0.13's answer to an index or a database
+// holding bytes that are not UTF-8, as it was 3.0.9's but for the names
+// 3.0.13 does not load from an index.
 
 /// The records of `text`, read as bytes.
 fn records_of(text: &[u8]) -> Vec<Record> {
@@ -532,9 +534,9 @@ fn a_version_holding_a_byte_that_is_not_utf8_is_kept_and_not_valid() {
 fn a_backslash_is_a_byte_like_any_other() {
     // apk 3.0.13 keeps `a\xff`, the four bytes, and `a` followed by the byte
     // 0xFF installed side by side, the first answering `d`'s dependency; it
-    // loads neither from an index. apk.static 3.0.9 installed a package at
-    // `1.0\xff`, the four bytes, which it ranks as `1.0` followed by the byte
-    // 0xFF, taking whichever is listed first.
+    // loads neither from an index. It installs a package at `1.0\xff`, the
+    // four bytes, which it ranks as `1.0` followed by the byte 0xFF, taking
+    // whichever is listed first.
     let text = b"C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=\nP:a\\xff\nV:1.0\\xff\n\n\
                  C:Q1BBBBBBBBBBBBBBBBBBBBBBBBBBB=\nP:a\xff\nV:1.0\xff\n\n\
                  C:Q1CCCCCCCCCCCCCCCCCCCCCCCCCCC=\nP:d\nV:1\nD:a\\xff\n";

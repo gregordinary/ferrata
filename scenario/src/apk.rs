@@ -60,7 +60,7 @@ impl Apk {
         std::env::var_os("FERRATA_APK_STATIC").map(Apk::new)
     }
 
-    /// Which apk this is, as `apk-tools 3.0.9-r0`.
+    /// Which apk this is, as `apk-tools 3.0.13-r0`.
     pub fn banner(&self) -> &str {
         &self.banner
     }

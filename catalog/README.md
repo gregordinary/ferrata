@@ -39,7 +39,7 @@ V:1
 [request]
 a
 
-[answer apk-tools 3.0.9-r0]
+[answer apk-tools 3.0.13-r0]
 install b 1
 install a 1
 ```

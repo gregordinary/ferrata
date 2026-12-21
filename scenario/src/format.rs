@@ -20,7 +20,7 @@
 //! [request]
 //! b
 //!
-//! [answer apk-tools 3.0.9-r0]
+//! [answer apk-tools 3.0.13-r0]
 //! install c 1.0-r0
 //! install b 1.0-r0
 //! ```
@@ -178,7 +178,7 @@ fn base64(bytes: &[u8]) -> String {
 /// apk's answer to a scenario.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer {
-    /// The apk that gave it, as `apk-tools 3.0.9-r0`.
+    /// The apk that gave it, as `apk-tools 3.0.13-r0`.
     pub apk: String,
     /// What apk printed besides its steps, in order.
     pub messages: Vec<String>,

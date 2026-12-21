@@ -1,0 +1,35 @@
+[statement]
+Of two records an installed database lists with one identity and two
+names, the one listed first is the installed package and the other is no
+package: apk warns of the duplicate and passes over the second. Here `b`
+is listed first, so the world's `a` is a name nothing installed or
+offered answers, and apk refuses the request. Listed the other way round,
+the other name is refused
+(`installed/an-installed-record-with-the-identity-of-another-name-is-no-package-a-first`).
+
+[repository]
+P:c
+V:1
+
+[installed]
+C:Q1XXXXXXXXXXXXXXXXXXXXXXXXXXX=
+P:b
+V:1
+
+C:Q1XXXXXXXXXXXXXXXXXXXXXXXXXXX=
+P:a
+V:1
+
+[world]
+a
+b
+
+[request]
+c
+
+[answer apk-tools 3.0.13-r0]
+| WARNING: Duplicate entries in installed database; ignoring them
+| ERROR: unable to select packages:
+|   a (no such package):
+|     required by: world[a]
+refused

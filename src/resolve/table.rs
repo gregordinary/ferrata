@@ -10,7 +10,7 @@
 //! (`install-order/packages-one-placement-triggers-in-apk-s-table-order`):
 //! the size and every name's bucket from 300,000 names loaded forward and
 //! in reverse, whose orders differ exactly within a bucket, and the hash on
-//! 3,000,000 names. apk-tools 2.12.14 to 3.0.9 keep the same table.
+//! 3,000,000 names. apk-tools 2.12.14 to 3.0.13 keep the same table.
 
 /// The number of buckets in apk's table of names.
 const BUCKETS: u32 = 20_000;
@@ -87,8 +87,9 @@ mod tests {
 
     #[test]
     fn buckets_are_apk_s() {
-        // Measured with apk-tools 3.0.9: the buckets of three names, and
-        // the order of single letters, which their buckets give.
+        // Measured with apk-tools 3.0.9, and the table found the same with
+        // 3.0.13: the buckets of three names, and the order of single
+        // letters, which their buckets give.
         assert_eq!(bucket(b"pyc"), 5158);
         assert_eq!(bucket(b"python3-pyc"), 12615);
         assert_eq!(bucket(b"py3-setuptools-pyc"), 143);

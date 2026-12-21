@@ -927,8 +927,10 @@ impl<'a> Resolver<'a> {
     /// repository offers too, or that is listed twice, its identity, is one
     /// package, as [`repository`](Resolver::repository) says. Of two
     /// installed records with one identity and two names, the one listed
-    /// first is the package and the other none; apk 3.0.9 gives no answer
-    /// for such a root.
+    /// first is the package and the other none, as apk takes them, warning
+    /// of the duplicate
+    /// (`installed/an-installed-record-with-the-identity-of-another-name-is-no-package-a-first`,
+    /// `installed/an-installed-record-with-the-identity-of-another-name-is-no-package-b-first`).
     ///
     /// An installed record apk cannot install, as
     /// [`Record::is_installable`] says, is never kept. Where nothing needs

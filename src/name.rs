@@ -166,9 +166,11 @@ impl<const N: usize> PartialEq<Name> for &[u8; N] {
 ///
 /// [`Display`](fmt::Display) writes UTF-8 as it is, each byte that is not
 /// part of UTF-8 as `\xNN`, and a backslash as `\\`. apk accepts a
-/// backslash wherever it accepts a name, and in a package's version
-/// (measured with apk.static 3.0.9): `a\xff`, the four bytes, and `a`
-/// followed by the byte 0xFF are two packages it installs side by side.
+/// backslash in a package's version, and in every name but the name an
+/// index's record carries, which the `index` module's rule leaves out
+/// (measured with apk-tools 3.0.13): installed, `a\xff`, the four bytes,
+/// and `a` followed by the byte 0xFF are two packages it keeps side by
+/// side.
 /// With the backslash escaped too, a backslash in what is written always
 /// begins an escape, so two different strings of bytes are never written
 /// alike, and the bytes can be read back from the text.

@@ -22,14 +22,17 @@
 //! # Bytes
 //!
 //! apk reads a record as bytes, and holds no field to UTF-8 (measured with
-//! apk.static 3.0.9): a byte that is not UTF-8 is a byte like any other.
-//! A record keeps what it was read from byte for byte, and gives each field
-//! as what apk makes of it:
+//! apk-tools 3.0.13): a byte that is not UTF-8 is a byte like any other.
+//! Only the name an index's record carries is held to a rule, to ASCII
+//! letters, digits and four marks, as the [`index`](crate::index) module
+//! sets out. A record keeps what it was read from byte for byte, and gives
+//! each field as what apk makes of it:
 //!
 //! - **Names**, the package's own and those its entries name, are a
 //!   [`Name`]: the bytes apk compares, which a caller reads as text with
-//!   [`Name::to_str`]. apk installs a package whose name is not UTF-8 when
-//!   something asks for those bytes.
+//!   [`Name::to_str`]. apk installs a package providing a name that is not
+//!   UTF-8 when something asks for those bytes, and keeps an installed
+//!   package so named.
 //! - **Versions** are a [`Version`]. The grammar is ASCII, so a byte that is
 //!   not is out of place, as any other would be: the version is not
 //!   [valid](Version::is_valid), and orders as far as it reads. An entry
