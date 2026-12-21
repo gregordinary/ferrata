@@ -129,12 +129,17 @@ impl Record {
 }
 
 /// The text of a name's or a version's bytes as apk prints them: the bytes
-/// themselves, read as UTF-8 with any sequence that is not replaced, rather
-/// than the name's or the version's `Display`, which escapes a backslash.
-/// A step of an answer names a package this way, and a request asks for one
-/// so.
+/// up to the first NUL, where apk's printing of one ends, read as UTF-8
+/// with any sequence that is not replaced, rather than the name's or the
+/// version's `Display`, which escapes a backslash. A step of an answer names
+/// a package this way, and a request asks for one so.
+///
+/// The bytes after a NUL are still part of the name or the version: apk
+/// prints a package named `a`, a NUL and `b` as `a`, and does not install
+/// it for a request for `a`.
 pub fn printed(bytes: &[u8]) -> String {
-    String::from_utf8_lossy(bytes).into_owned()
+    let shown = bytes.split(|&byte| byte == 0).next().unwrap_or_default();
+    String::from_utf8_lossy(shown).into_owned()
 }
 
 /// The identity a record of `name` at `version` is given when it states
@@ -536,5 +541,15 @@ mod tests {
         assert_eq!(verbatim("[repository verbatim]\n[request]\na\n"), "\n");
         // A line that would open a section ends the repository.
         assert!(Scenario::parse("[repository verbatim]\nP:a\n[x]\n[request]\na\n").is_err());
+    }
+
+    #[test]
+    fn a_name_or_version_is_printed_up_to_its_first_nul() {
+        assert_eq!(printed(b"1.0-r0\0junk"), "1.0-r0");
+        assert_eq!(printed(b"a\0b\0c"), "a");
+        assert_eq!(printed(b"\0a"), "");
+        assert_eq!(printed(b"caf\xc3\xa9"), "caf\u{e9}");
+        assert_eq!(printed(b"lib\xff"), "lib\u{fffd}");
+        assert_eq!(printed(b""), "");
     }
 }

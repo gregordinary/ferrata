@@ -80,9 +80,13 @@ pub fn entries(lines: &[impl AsRef<str>]) -> Result<Vec<Dependency>, String> {
 
 /// The name `entry` is about, an entry of a list field, a request or a
 /// world, as the library reads the entry: `None` where it does not read.
+///
+/// The name is all of its bytes, not the part of them apk prints
+/// ([`printed`]): two names that differ after a NUL are two names. A name
+/// read from a `str` is UTF-8, so the text holds every byte.
 pub fn entry_name(entry: &str) -> Option<String> {
     let entry = Dialect::V3_0.dependency(entry).ok()?;
-    Some(printed(entry.name().as_bytes()))
+    Some(String::from_utf8_lossy(entry.name().as_bytes()).into_owned())
 }
 
 /// The request `lines` make, each an argument to `apk add`.
