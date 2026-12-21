@@ -362,8 +362,8 @@ enum Stranding {
     /// last looked at; every provider before it is ruled out or not
     /// admitted.
     Held(usize),
-    /// Every provider admitted is ruled out: the dependency is stranded
-    /// where it admits any.
+    /// Every provider admitted is ruled out: the dependency admits no
+    /// package installed or open, and is stranded where it admits any.
     Spent(bool),
 }
 
@@ -619,9 +619,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
 
     /// Whether `entry`, on `name`, the dependency at `at` of `dependent`,
     /// admits some candidate for `name`, and every one it admits is ruled
-    /// out. Asked again and again for one dependency as packages are ruled
-    /// out, it looks at each provider of the name once in all, and at one
-    /// while the provider it last found stays (see [`Stranding`]).
+    /// out.
     fn is_stranded(
         &mut self,
         dependent: PackageId,
@@ -629,10 +627,26 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
         name: NameId,
         entry: &Dependency,
     ) -> bool {
+        self.standing(dependent, at, name, entry) == Stranding::Spent(true)
+    }
+
+    /// Where `entry`, on `name`, the dependency at `at` of `dependent`,
+    /// stands: whether it admits a package installed or open, and if not,
+    /// whether it admits any (see [`Stranding`]). Asked again and again for
+    /// one dependency as packages are ruled out, it looks at each provider
+    /// of the name once in all, and at one while the provider it last
+    /// found stays.
+    fn standing(
+        &mut self,
+        dependent: PackageId,
+        at: usize,
+        name: NameId,
+        entry: &Dependency,
+    ) -> Stranding {
         let universe = self.universe;
         let providers = &universe.name(name).providers;
         let Some(row) = self.stranding.get_mut(dependent.index()) else {
-            return false;
+            return Stranding::Unknown;
         };
         if row.is_empty() {
             row.resize(
@@ -641,12 +655,12 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             );
         }
         let Some(&known) = row.get(at) else {
-            return false;
+            return Stranding::Unknown;
         };
         let from = match known {
-            Stranding::Spent(stranded) => return stranded,
+            Stranding::Spent(_) => return known,
             Stranding::Held(place) => match providers.get(place) {
-                Some(&(package, _)) if self.fate(package) != Fate::RuledOut => return false,
+                Some(&(package, _)) if self.fate(package) != Fate::RuledOut => return known,
                 _ => place.saturating_add(1),
             },
             Stranding::Unknown => 0,
@@ -671,7 +685,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
         {
             *state = now;
         }
-        now == Stranding::Spent(true)
+        now
     }
 
     fn run(&mut self, world: &'r Request, request: &Request) -> Result<(), Refusal> {
@@ -2034,19 +2048,21 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     }
 
     /// The first dependency of `package` that no package installed or open
-    /// admits.
-    fn unmeetable(&self, package: PackageId) -> Option<(NameId, &'r Dependency)> {
+    /// admits, as [`Solve::standing`] finds it.
+    fn unmeetable(&mut self, package: PackageId) -> Option<(NameId, &'r Dependency)> {
         let universe = self.universe;
         universe
             .package(package)
             .depends
             .iter()
-            .find(|&&(needed, entry)| {
-                !universe
-                    .admitted(needed, Some(entry))
-                    .any(|(other, _)| self.fate(other) != Fate::RuledOut)
+            .enumerate()
+            .find(|&(at, &(needed, entry))| {
+                matches!(
+                    self.standing(package, at, needed, entry),
+                    Stranding::Spent(_)
+                )
             })
-            .map(|&(needed, entry)| (needed, entry as &'r Dependency))
+            .map(|(_, &(needed, entry))| (needed, entry as &'r Dependency))
     }
 
     /// The cause of a package chosen for `name` now.
@@ -2234,14 +2250,15 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     /// only packages holding a name a `!` entry of its condition names,
     /// whatever version the entry admits
     /// (`install-if/a-condition-s-negated-entry-keeps-its-name-out-of-the-package-s-dependencies`).
-    fn passed_over(&self, package: PackageId) -> Option<Ruling<'r>> {
+    fn passed_over(&mut self, package: PackageId) -> Option<Ruling<'r>> {
         let universe = self.universe;
         let candidate = universe.package(package);
+        let solve: &Self = self;
         // The installed packages `entry` admits, `package` itself aside.
         let installed = |name: NameId, entry: &'r Dependency| {
             universe
                 .admitted(name, Some(entry))
-                .filter(move |&(other, _)| other != package && self.fate(other) == Fate::Installed)
+                .filter(move |&(other, _)| other != package && solve.fate(other) == Fate::Installed)
                 .map(|(other, _)| other)
         };
         let negated: BTreeSet<NameId> = negated_names(universe, package).collect();
