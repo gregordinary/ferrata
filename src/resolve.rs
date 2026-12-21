@@ -581,7 +581,16 @@
 //!     (`decision-order/choices-that-do-not-settle-pass-over-a-candidate-its-dependency-forbids`),
 //!     and one whose dependency cannot be met
 //!     (`decision-order/choices-that-do-not-settle-pass-over-a-candidate-whose-dependency-cannot-be-met`),
-//!     as one of the alternating choices would.
+//!     as one of the alternating choices would;
+//!   - where the preliminary choices spend their budget of work before
+//!     they settle, apk still follows them, and ferrata ends them as
+//!     choices that do not settle end, none steering
+//!     (`decision-order/choices-that-spend-their-budget-steer-nothing`). The
+//!     budget is quadratic in the records, which keeps the choices to time
+//!     quadratic in them, where crafted records could otherwise drive them
+//!     to the cube of the records or beyond. No request of the Alpine and
+//!     postmarketOS releases measured, and no generated case, comes within
+//!     a tenth of it.
 //!
 //!   And apk does not follow these, which ferrata does:
 //!   - a carried name steered by a choice for a name packages only provide

@@ -14,6 +14,23 @@ and in what way.
 
 ## [Unreleased]
 
+### Changed
+
+- The preliminary choices, the choices apk makes for names it has yet to
+  decide so that they steer the decisions it makes first, are held to a
+  budget of work quadratic in the records. Where they spend it before
+  they settle, none steers, as where they do not settle; apk still follows
+  them there, and the `resolve` module's documentation lists the
+  difference. Crafted records could drive the choices to time growing as
+  the cube of the records or faster, about a minute for one index of
+  4,802 records; with the budget, under half a second. No request
+  measured comes within a tenth of the budget, and no answer changes:
+  over Alpine v3.24 and v3.23, every name alone; over Alpine v3.24, 2,000
+  layered pairs, 2,000 whose root is installed from v3.23, 2,000 such
+  pairs whose request also upgrades the first name, and 2,000 sets of
+  eight names; over postmarketOS v26.06 with Alpine v3.24, every name
+  alone; and over 1,000,000 generated repositories and requests.
+
 ### Fixed
 
 - The install order, of a resolution and of `resolve::order`, no longer

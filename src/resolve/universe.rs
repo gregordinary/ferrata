@@ -475,18 +475,9 @@ impl<'a> Universe<'a> {
     /// [`Universe::best`] would take them one after another.
     pub(super) fn ranked<'v>(&self, mut candidates: Vec<Candidate<'v>>) -> Vec<Candidate<'v>> {
         candidates.retain(|&candidate| self.choosable(candidate));
-        let mut versions_of_one = BTreeSet::new();
-        let alike = candidates.iter().any(|&(package, version)| {
-            !versions_of_one.insert((self.package(package).name, version))
-        });
-        if !alike
-            && candidates
-                .iter()
-                .all(|&(package, _)| !self.package(package).installed)
-        {
-            // Without a package installed or two versions of one package
-            // alike, `outranks` is an order, and sorting by it takes the
-            // candidates as `best` would.
+        if self.ordered(&candidates) {
+            // Sorting by `outranks`, an order here, takes the candidates as
+            // `best` would.
             candidates.sort_by_key(|&(package, version)| {
                 core::cmp::Reverse((
                     version.is_some(),
@@ -503,6 +494,18 @@ impl<'a> Universe<'a> {
             candidates.retain(|&(package, _)| package != best.0);
         }
         ranked
+    }
+
+    /// Whether [`Universe::outranks`] is an order over `candidates`: none
+    /// is installed, and no two are versions of one package candidates at
+    /// one version. [`Universe::ranked`] sorts such candidates, and takes
+    /// any others in turn, at time quadratic in their number.
+    pub(super) fn ordered(&self, candidates: &[Candidate<'_>]) -> bool {
+        let mut versions_of_one = BTreeSet::new();
+        candidates.iter().all(|&(package, version)| {
+            let package = self.package(package);
+            !package.installed && versions_of_one.insert((package.name, version))
+        })
     }
 
     /// The root's record of `package`, if the root held it: a package of

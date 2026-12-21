@@ -1,0 +1,159 @@
+[statement]
+The preliminary choices steer however much work they cost within
+ferrata's budget, which is quadratic in the records. As in
+`decision-order/a-later-name-whose-best-candidate-needs-a-candidate-steers-an-earlier-one`,
+`pjackdev`, the best candidate for `Pc`, needs `pjack`, which steers `So`
+to it. Beside that, the six `o` and the six providers of `x` each carry
+four names nothing needs, and each choice for a `q` name compares each of
+those providers with each `o`: more work than a budget linear in the
+records would allow, and less than ferrata's
+(`decision-order/choices-that-spend-their-budget-steer-nothing`). apk
+installs `pjack`.
+
+[repository]
+P:o0
+V:1
+p:h o0.0 o0.1 o0.2 o0.3
+
+P:o1
+V:1
+p:h o1.0 o1.1 o1.2 o1.3
+
+P:o2
+V:1
+p:h o2.0 o2.1 o2.2 o2.3
+
+P:o3
+V:1
+p:h o3.0 o3.1 o3.2 o3.3
+
+P:o4
+V:1
+p:h o4.0 o4.1 o4.2 o4.3
+
+P:o5
+V:1
+p:h o5.0 o5.1 o5.2 o5.3
+
+P:a0
+V:1
+k:10
+p:x=1 h=1 a0.0=1 a0.1=1 a0.2=1 a0.3=1
+
+P:a1
+V:1
+k:10
+p:x=1 h=1 a1.0=1 a1.1=1 a1.2=1 a1.3=1
+
+P:a2
+V:1
+k:10
+p:x=1 h=1 a2.0=1 a2.1=1 a2.2=1 a2.3=1
+
+P:a3
+V:1
+k:10
+p:x=1 h=1 a3.0=1 a3.1=1 a3.2=1 a3.3=1
+
+P:a4
+V:1
+k:10
+p:x=1 h=1 a4.0=1 a4.1=1 a4.2=1 a4.3=1
+
+P:a5
+V:1
+k:10
+p:x=1 h=1 a5.0=1 a5.1=1 a5.2=1 a5.3=1
+
+P:az
+V:1
+p:x=1
+
+P:pq0
+V:1
+p:q0=1
+D:x
+
+P:pq1
+V:1
+p:q1=1
+D:x
+
+P:pq2
+V:1
+p:q2=1
+D:x
+
+P:pq3
+V:1
+p:q3=1
+D:x
+
+P:pq4
+V:1
+p:q4=1
+D:x
+
+P:pq5
+V:1
+p:q5=1
+D:x
+
+P:top
+V:1
+D:q0 q1 q2 q3 q4 q5
+
+P:player
+V:1
+D:libs Pc
+
+P:libs
+V:1
+D:So
+
+P:jack
+V:1.9
+p:So=0.999
+
+P:jackdev
+V:1.9
+p:Pc=1.9
+
+P:pjack
+V:1.6
+p:So=0.3
+
+P:pjackdev
+V:1.6
+D:pjack
+p:Pc=3.1
+
+[request]
+o0
+o1
+o2
+o3
+o4
+o5
+top
+player
+
+[answer apk-tools 3.0.9-r0]
+install o0 1
+install o1 1
+install o2 1
+install o3 1
+install o4 1
+install o5 1
+install pjack 1.6
+install libs 1
+install pjackdev 1.6
+install player 1
+install az 1
+install pq0 1
+install pq1 1
+install pq2 1
+install pq3 1
+install pq4 1
+install pq5 1
+install top 1

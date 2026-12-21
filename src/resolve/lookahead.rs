@@ -109,10 +109,19 @@
 //! (`decision-order/choices-that-do-not-settle-pass-over-a-candidate-needing-what-it-forbids`,
 //! `decision-order/choices-that-do-not-settle-pass-over-a-candidate-its-dependency-forbids`,
 //! `decision-order/choices-that-do-not-settle-pass-over-a-candidate-whose-dependency-cannot-be-met`).
+//!
+//! The choices are held to a budget of work quadratic in the records
+//! ([`budget`]). Each package, name and entry they look at counts against
+//! it, so the count bounds the time they take, which crafted records could
+//! otherwise drive to the cube of the records or beyond. Where they spend
+//! it before they settle, they end as choices that do not settle end, and
+//! apk, which keeps no such count, follows them
+//! (`decision-order/choices-that-spend-their-budget-steer-nothing`).
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec;
 use alloc::vec::Vec;
+use core::cell::Cell;
 
 use super::Request;
 use super::universe::{NameId, PackageId, Universe};
@@ -140,8 +149,9 @@ pub(super) struct Preliminary {
 /// The preliminary choices, from `steps`, the order the walk for the
 /// choices reaches names and turns in, for `request`, the world with the
 /// request's entries in place of its own; `asked` is the request alone.
-/// Where the choices do not settle within [`PASSES`], there are none: no
-/// choice steers, and no turn is chosen.
+/// Where the choices do not settle within [`PASSES`], or spend their
+/// [`budget`] first, there are none: no choice steers, and no turn is
+/// chosen.
 pub(super) fn preliminary(
     universe: &Universe<'_>,
     steps: &[Step],
@@ -163,21 +173,21 @@ pub(super) fn preliminary(
         .filter(|entry| !entry.is_conflict())
         .filter_map(|entry| universe.id(entry.name()))
         .collect();
+    let mut left = budget(universe.package_count());
     let mut counting: Option<BTreeSet<Step>> = None;
     for _ in 0..PASSES {
         let mut pass = Pass {
             requested: &requested,
             asked: &asked,
-            choices: Choices::new(universe, open),
+            choices: Choices::new(universe, open, left),
             counting: counting.as_ref(),
             steering: BTreeSet::new(),
             blocked: BTreeSet::new(),
             visited: BTreeSet::new(),
         };
-        for &step in steps {
-            pass.take(step);
-        }
-        let reached = pass.choices.reached(request);
+        let Ok(reached) = pass.run(steps, request) else {
+            return Preliminary::default();
+        };
         if counting.as_ref() == Some(&reached) {
             let Pass {
                 choices, steering, ..
@@ -197,6 +207,7 @@ pub(super) fn preliminary(
             }
             return preliminary;
         }
+        left = pass.choices.left.get();
         counting = Some(reached);
     }
     Preliminary::default()
@@ -207,6 +218,36 @@ pub(super) fn preliminary(
 /// always repeat an earlier set of names reached, so more passes would not
 /// settle them.
 const PASSES: usize = 4;
+
+/// The work the preliminary choices may do over `records` packages, as
+/// [`Choices::spend`] counts it: [`WORK_PER_SQUARED_RECORD`] times the
+/// square of the records with [`RECORDS_ADDED`] more, which gives the
+/// smallest repositories room. Past it the choices end as choices that do
+/// not settle end.
+///
+/// Sized from measurement: no request over the Alpine and postmarketOS
+/// releases measured, every name alone, layered over installed roots or
+/// in sets, and no generated case, comes near it.
+fn budget(records: usize) -> usize {
+    records
+        .saturating_add(RECORDS_ADDED)
+        .saturating_pow(2)
+        .saturating_mul(WORK_PER_SQUARED_RECORD)
+}
+
+/// The work [`budget`] allows for each square of the records.
+const WORK_PER_SQUARED_RECORD: usize = 8;
+
+/// The records [`budget`] adds to a repository's before it squares them.
+const RECORDS_ADDED: usize = 128;
+
+/// The preliminary choices have spent their [`budget`].
+#[derive(Debug)]
+struct Spent;
+
+/// The result of work [`Choices::spend`] counts, which stops where the
+/// budget is spent.
+type Work<T> = Result<T, Spent>;
 
 /// One pass of the preliminary choices.
 struct Pass<'u, 'a, 'o, 'c> {
@@ -228,110 +269,132 @@ struct Pass<'u, 'a, 'o, 'c> {
 }
 
 impl Pass<'_, '_, '_, '_> {
+    /// Takes every step in turn, and gives the steps the walk from
+    /// `request` through the choices then reaches.
+    fn run(&mut self, steps: &[Step], request: &Request) -> Work<BTreeSet<Step>> {
+        for &step in steps {
+            self.take(step)?;
+        }
+        let reached = self.choices.reached(request)?;
+        self.choices.spend(reached.len())?;
+        Ok(reached)
+    }
+
     fn counts(&self, step: Step) -> bool {
         self.counting
             .is_none_or(|counting| counting.contains(&step))
     }
 
-    fn take(&mut self, step: Step) {
+    fn take(&mut self, step: Step) -> Work<()> {
+        self.choices.spend(1)?;
         if !self.counts(step) {
-            return;
+            return Ok(());
         }
         match step {
             Step::Name(name) => self.choose(name),
             Step::Turn(package) => {
                 self.visited.insert(package);
-                self.turn(package);
+                self.turn(package).map(drop)
             }
         }
     }
 
     /// Makes the choice for `name`.
-    fn choose(&mut self, name: NameId) {
+    fn choose(&mut self, name: NameId) -> Work<()> {
         let choices = &mut self.choices;
-        let ranked = choices.ranked(name);
-        if let Some(answering) = choices.answering(name) {
-            choices.insert(Step::Name(name), answering);
+        let ranked = choices.ranked(name)?;
+        if let Some(answering) = choices.answering(name)? {
+            choices.insert(Step::Name(name), answering)?;
             let carried_and_requested =
                 choices.universe.name(name).real && self.requested.contains_key(&name);
             if ranked.first() != Some(&answering) && !carried_and_requested {
                 self.steering.insert(name);
             }
-            return;
+            return Ok(());
         }
-        let mut fitting = ranked
-            .iter()
-            .copied()
-            .filter(|&candidate| choices.fits(candidate));
-        let Some(mut pick) = fitting.next() else {
-            return;
+        let mut rest = ranked.iter().copied();
+        let mut fitting = None;
+        for candidate in rest.by_ref() {
+            if choices.fits(candidate)? {
+                fitting = Some(candidate);
+                break;
+            }
+        }
+        let Some(mut pick) = fitting else {
+            return Ok(());
         };
         let mut gives_way = false;
         if !self.asked.contains(&name)
             && ranked.first() == Some(&pick)
-            && choices.yields(self.requested, name, pick)
-            && let Some(next) =
-                fitting.find(|&candidate| !choices.yields(self.requested, name, candidate))
+            && choices.yields(self.requested, name, pick)?
         {
-            pick = next;
-            gives_way = true;
+            for candidate in rest {
+                if choices.fits(candidate)? && !choices.yields(self.requested, name, candidate)? {
+                    pick = candidate;
+                    gives_way = true;
+                    break;
+                }
+            }
         }
-        choices.insert(Step::Name(name), pick);
+        choices.insert(Step::Name(name), pick)?;
         if gives_way {
             self.steering.insert(name);
         }
-        if choices.release(Step::Name(name), pick, &self.steering) {
-            choices.refit(&mut self.blocked, &mut self.steering);
+        if choices.release(Step::Name(name), pick, &self.steering)? {
+            choices.refit(&mut self.blocked, &mut self.steering)?;
         }
         if ranked.first() != Some(&pick) && !choices.universe.name(name).real {
             self.steering.insert(name);
             self.blocked.insert(name);
         }
-        choices.override_earlier(Step::Name(name), pick, &mut self.steering, self.requested);
-        self.recheck(pick);
+        choices.override_earlier(Step::Name(name), pick, &mut self.steering, self.requested)?;
+        self.recheck(pick)
     }
 
     /// Chooses `package` for its turn, if its condition holds over the
     /// choices and it fits beside them, and reports whether it did.
-    fn turn(&mut self, package: PackageId) -> bool {
+    fn turn(&mut self, package: PackageId) -> Work<bool> {
         let step = Step::Turn(package);
         let choices = &mut self.choices;
         if choices.by_step.contains_key(&step)
             || !(choices.open)(package)
-            || !choices.holds(package)
-            || !choices.fits(package)
+            || !choices.holds(package)?
+            || !choices.fits(package)?
         {
-            return false;
+            return Ok(false);
         }
-        choices.insert(step, package);
-        choices.release(step, package, &self.steering);
-        choices.override_earlier(step, package, &mut self.steering, self.requested);
-        choices.answer_earlier(package, &mut self.steering);
-        true
+        choices.insert(step, package)?;
+        choices.release(step, package, &self.steering)?;
+        choices.override_earlier(step, package, &mut self.steering, self.requested)?;
+        choices.answer_earlier(package, &mut self.steering)?;
+        Ok(true)
     }
 
     /// Chooses each turn reached already whose condition `pick`, just
     /// chosen, completes, and each that one completes in turn.
-    fn recheck(&mut self, pick: PackageId) {
+    fn recheck(&mut self, pick: PackageId) -> Work<()> {
         let universe = self.choices.universe;
         let mut chosen = vec![pick];
         while let Some(package) = chosen.pop() {
             for &(provided, _) in &universe.package(package).provides {
-                for &trigger in &universe.name(provided).triggers {
+                let triggers = &universe.name(provided).triggers;
+                self.choices.spend(triggers.len().saturating_add(1))?;
+                for &trigger in triggers {
                     if self.visited.contains(&trigger)
                         && self.counts(Step::Turn(trigger))
-                        && self.turn(trigger)
+                        && self.turn(trigger)?
                     {
                         chosen.push(trigger);
                     }
                 }
             }
         }
+        Ok(())
     }
 }
 
 /// The preliminary choices made so far, indexed by what they hold, provide
-/// and forbid.
+/// and forbid, with the work they have left to do.
 struct Choices<'u, 'a, 'o> {
     universe: &'u Universe<'a>,
     open: &'o dyn Fn(PackageId) -> bool,
@@ -344,10 +407,12 @@ struct Choices<'u, 'a, 'o> {
     provided: BTreeMap<NameId, BTreeSet<PackageId>>,
     /// For each name, the chosen packages with a `!` entry on it.
     forbidding: BTreeMap<NameId, BTreeSet<PackageId>>,
+    /// What is left of the [`budget`], kept from one pass to the next.
+    left: Cell<usize>,
 }
 
 impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
-    fn new(universe: &'u Universe<'a>, open: &'o dyn Fn(PackageId) -> bool) -> Self {
+    fn new(universe: &'u Universe<'a>, open: &'o dyn Fn(PackageId) -> bool, left: usize) -> Self {
         Choices {
             universe,
             open,
@@ -356,39 +421,64 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
             held: BTreeMap::new(),
             provided: BTreeMap::new(),
             forbidding: BTreeMap::new(),
+            left: Cell::new(left),
+        }
+    }
+
+    /// Counts `work` against the budget: each package, name or entry the
+    /// choices look at is one, so that the time they take is at most
+    /// proportional to the count. Fails once the budget is spent, and the
+    /// choices stop there.
+    fn spend(&self, work: usize) -> Work<()> {
+        match self.left.get().checked_sub(work) {
+            Some(left) => {
+                self.left.set(left);
+                Ok(())
+            }
+            None => {
+                self.left.set(0);
+                Err(Spent)
+            }
         }
     }
 
     /// The open candidates for `name` a decision could choose, best first.
-    fn ranked(&self, name: NameId) -> Vec<PackageId> {
+    fn ranked(&self, name: NameId) -> Work<Vec<PackageId>> {
         let universe = self.universe;
-        let candidates = universe
-            .name(name)
-            .providers
+        let providers = &universe.name(name).providers;
+        // Ranking candidates that are not ordered takes them in turn.
+        let ranking = if universe.ordered(providers) {
+            providers.len()
+        } else {
+            providers.len().saturating_mul(providers.len())
+        };
+        self.spend(providers.len().saturating_add(ranking))?;
+        let candidates = providers
             .iter()
             .filter(|&&(package, _)| (self.open)(package))
             .copied()
             .collect();
-        universe
+        Ok(universe
             .ranked(candidates)
             .into_iter()
             .map(|(package, _)| package)
-            .collect()
+            .collect())
     }
 
-    fn insert(&mut self, step: Step, package: PackageId) {
-        self.remove(step);
+    fn insert(&mut self, step: Step, package: PackageId) -> Work<()> {
+        self.remove(step)?;
         self.by_step.insert(step, package);
         let steps = self.steps_of.entry(package).or_default();
         steps.insert(step);
         if steps.len() == 1 {
-            self.index(package, true);
+            self.index(package, true)?;
         }
+        Ok(())
     }
 
-    fn remove(&mut self, step: Step) {
+    fn remove(&mut self, step: Step) -> Work<()> {
         let Some(package) = self.by_step.remove(&step) else {
-            return;
+            return Ok(());
         };
         let emptied = self.steps_of.get_mut(&package).is_some_and(|steps| {
             steps.remove(&step);
@@ -396,13 +486,20 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         });
         if emptied {
             self.steps_of.remove(&package);
-            self.index(package, false);
+            self.index(package, false)?;
         }
+        Ok(())
     }
 
     /// Adds `package` to the indexes, or takes it out of them.
-    fn index(&mut self, package: PackageId, add: bool) {
+    fn index(&mut self, package: PackageId, add: bool) -> Work<()> {
         let candidate = self.universe.package(package);
+        self.spend(
+            candidate
+                .provides
+                .len()
+                .saturating_add(candidate.conflicts.len()),
+        )?;
         let entries = candidate
             .provides
             .iter()
@@ -429,6 +526,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                 packages.remove(&package);
             }
         }
+        Ok(())
     }
 
     /// The chosen packages other than `package` that cannot be installed
@@ -436,68 +534,80 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
     /// ([`Universe::holds_against`], found through the indexes of what each
     /// choice holds and provides), or by a `!` entry of theirs, or where
     /// `both_ways`, of its own.
-    fn against(&self, package: PackageId, both_ways: bool) -> BTreeSet<PackageId> {
+    fn against(&self, package: PackageId, both_ways: bool) -> Work<BTreeSet<PackageId>> {
         let universe = self.universe;
         let candidate = universe.package(package);
         let mut against = BTreeSet::new();
         let others =
-            |map: &BTreeMap<NameId, BTreeSet<PackageId>>, name: NameId| -> Vec<PackageId> {
-                map.get(&name)
+            |map: &BTreeMap<NameId, BTreeSet<PackageId>>, name: NameId| -> Work<Vec<PackageId>> {
+                let chosen = map.get(&name);
+                self.spend(chosen.map_or(0, BTreeSet::len).saturating_add(1))?;
+                Ok(chosen
                     .into_iter()
                     .flatten()
                     .copied()
                     .filter(|&other| other != package)
-                    .collect()
+                    .collect())
             };
         for &(name, version) in &candidate.provides {
             if version.is_some() {
-                against.extend(others(&self.provided, name));
+                against.extend(others(&self.provided, name)?);
             }
-            against.extend(others(&self.held, name));
-            for other in others(&self.forbidding, name) {
-                if forbids(universe, other, package) {
+            against.extend(others(&self.held, name)?);
+            for other in others(&self.forbidding, name)? {
+                if self.forbids(other, package)? {
                     against.insert(other);
                 }
             }
         }
         if both_ways {
             for &(name, _) in &candidate.conflicts {
-                for other in others(&self.provided, name) {
-                    if forbids(universe, package, other) {
+                for other in others(&self.provided, name)? {
+                    if self.forbids(package, other)? {
                         against.insert(other);
                     }
                 }
             }
         }
-        against
+        Ok(against)
     }
 
     /// Whether `candidate` fits beside every choice made.
-    fn fits(&self, candidate: PackageId) -> bool {
-        self.against(candidate, false).is_empty()
+    fn fits(&self, candidate: PackageId) -> Work<bool> {
+        Ok(self.against(candidate, false)?.is_empty())
     }
 
     /// The chosen package that answers `name` already, if one does: the
     /// best of those providing it.
-    fn answering(&self, name: NameId) -> Option<PackageId> {
+    fn answering(&self, name: NameId) -> Work<Option<PackageId>> {
         let universe = self.universe;
-        let providing = self.provided.get(&name)?.iter().map(|&package| {
-            let version = universe.package(package).candidacy(name).flatten();
-            (package, version)
-        });
-        universe.best(providing).map(|(package, _)| package)
+        let Some(chosen) = self.provided.get(&name) else {
+            return Ok(None);
+        };
+        let mut providing = Vec::with_capacity(chosen.len());
+        for &package in chosen {
+            let candidate = universe.package(package);
+            self.spend(candidate.provides.len().saturating_add(1))?;
+            providing.push((package, candidate.candidacy(name).flatten()));
+        }
+        Ok(universe.best(providing).map(|(package, _)| package))
     }
 
     /// Whether `package`'s condition holds over the choices: each entry
     /// admits a chosen package other than `package`, and no `!` entry
     /// does.
-    fn holds(&self, package: PackageId) -> bool {
-        let universe = self.universe;
-        let candidate = universe.package(package);
+    fn holds(&self, package: PackageId) -> Work<bool> {
+        let candidate = self.universe.package(package);
+        if candidate.condition_forbids_itself {
+            return Ok(false);
+        }
+        self.spend(candidate.condition.len())?;
         let negated_alone = candidate
             .condition
             .iter()
             .all(|(_, entry)| entry.is_conflict());
+        // Of a name's chosen packages, the second at the latest is not
+        // `package`.
         let names_one_chosen = || {
             candidate.condition.iter().any(|(name, _)| {
                 self.provided
@@ -505,61 +615,70 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                     .is_some_and(|chosen| chosen.iter().any(|&other| other != package))
             })
         };
-        !candidate.condition_forbids_itself
-            && (!negated_alone || names_one_chosen())
-            && candidate.condition.iter().all(|&(name, entry)| {
-                let admitted = self.provided.get(&name).is_some_and(|chosen| {
-                    chosen.iter().any(|&other| {
-                        other != package && universe.answers(other, name, Some(entry))
-                    })
-                });
-                admitted != entry.is_conflict()
-            })
+        if negated_alone && !names_one_chosen() {
+            return Ok(false);
+        }
+        for &(name, entry) in &candidate.condition {
+            let mut admitted = false;
+            for &other in self.provided.get(&name).into_iter().flatten() {
+                if other != package && self.answers(other, name, entry)? {
+                    admitted = true;
+                    break;
+                }
+            }
+            if admitted == entry.is_conflict() {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Applies what `pick`, the choice for `step`, contradicts in the other
     /// choices, but for the choices that stand against it
-    /// ([`stands`]); `requested` holds the request's entries.
+    /// ([`Choices::stands`]); `requested` holds the request's entries.
     fn override_earlier(
         &mut self,
         step: Step,
         pick: PackageId,
         steering: &mut BTreeSet<NameId>,
         requested: &BTreeMap<NameId, &Dependency>,
-    ) {
+    ) -> Work<()> {
         let universe = self.universe;
         for &(forbidden, _) in &universe.package(pick).conflicts {
-            let chosen: Vec<PackageId> = self
-                .provided
-                .get(&forbidden)
-                .into_iter()
-                .flatten()
-                .copied()
-                .filter(|&other| forbids(universe, pick, other))
-                .collect();
+            let mut chosen = Vec::new();
+            for &other in self.provided.get(&forbidden).into_iter().flatten() {
+                if self.forbids(pick, other)? {
+                    chosen.push(other);
+                }
+            }
             for other in chosen {
-                if completes(universe, other, step) {
+                if self.completes(other, step)? {
                     continue;
                 }
-                for earlier in self.steps_except(other, step) {
-                    if stands(universe, requested, earlier, other, step) {
+                for earlier in self.steps_except(other, step)? {
+                    if self.stands(requested, earlier, other, step)? {
                         continue;
                     }
-                    self.remove(earlier);
+                    self.remove(earlier)?;
                     let Step::Name(earlier) = earlier else {
                         continue;
                     };
-                    let next = self.ranked(earlier).into_iter().find(|&candidate| {
-                        !forbids(universe, pick, candidate) && self.fits(candidate)
-                    });
+                    let mut next = None;
+                    for candidate in self.ranked(earlier)? {
+                        if !self.forbids(pick, candidate)? && self.fits(candidate)? {
+                            next = Some(candidate);
+                            break;
+                        }
+                    }
                     if let Some(next) = next {
-                        self.insert(Step::Name(earlier), next);
+                        self.insert(Step::Name(earlier), next)?;
                     }
                     steering.insert(earlier);
                 }
             }
         }
         for &(needed, entry) in &universe.package(pick).depends {
+            self.spend(universe.name(needed).providers.len().saturating_add(1))?;
             let answering: Vec<(PackageId, Option<&Version>)> = universe
                 .admitted(needed, Some(entry))
                 .filter(|&(package, _)| (self.open)(package))
@@ -573,64 +692,83 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                 [only] if universe.choosable(*only) => only.0,
                 [_] => continue,
                 _ => {
-                    let Some(best) = self.ranked(needed).into_iter().find(|&candidate| {
-                        answering.iter().any(|&(package, _)| package == candidate)
-                    }) else {
+                    let mut best = None;
+                    for candidate in self.ranked(needed)? {
+                        self.spend(answering.len())?;
+                        if answering.iter().any(|&(package, _)| package == candidate) {
+                            best = Some(candidate);
+                            break;
+                        }
+                    }
+                    let Some(best) = best else {
                         continue;
                     };
                     best
                 }
             };
-            for other in self.against(best, true) {
-                if other == pick
-                    || answering
-                        .iter()
-                        .any(|&(candidate, _)| compatible(universe, candidate, other))
-                {
+            for other in self.against(best, true)? {
+                if other == pick {
                     continue;
                 }
-                if completes(universe, other, step) {
+                let mut beside_one = false;
+                for &(candidate, _) in &answering {
+                    if self.compatible(candidate, other)? {
+                        beside_one = true;
+                        break;
+                    }
+                }
+                if beside_one || self.completes(other, step)? {
                     continue;
                 }
-                let held = universe.holds_against(best, other);
-                for earlier in self.steps_except(other, step) {
-                    if stands(universe, requested, earlier, other, step)
-                        || (held && !self.reaches_around(requested, step, earlier))
+                let held = self.holds_against(best, other)?;
+                for earlier in self.steps_except(other, step)? {
+                    if self.stands(requested, earlier, other, step)?
+                        || (held && !self.reaches_around(requested, step, earlier)?)
                     {
                         continue;
                     }
-                    self.remove(earlier);
+                    self.remove(earlier)?;
                     let Step::Name(earlier) = earlier else {
                         continue;
                     };
-                    let answers = universe
-                        .package(best)
-                        .provides
-                        .iter()
-                        .any(|&(provided, _)| provided == earlier);
-                    let next = if answers {
-                        Some(best)
+                    let provides = &universe.package(best).provides;
+                    self.spend(provides.len())?;
+                    let answers = provides.iter().any(|&(provided, _)| provided == earlier);
+                    let mut next = None;
+                    if answers {
+                        next = Some(best);
                     } else {
-                        self.ranked(earlier)
-                            .into_iter()
-                            .find(|&candidate| compatible(universe, best, candidate))
-                    };
+                        for candidate in self.ranked(earlier)? {
+                            if self.compatible(best, candidate)? {
+                                next = Some(candidate);
+                                break;
+                            }
+                        }
+                    }
                     if let Some(next) = next {
-                        self.insert(Step::Name(earlier), next);
+                        self.insert(Step::Name(earlier), next)?;
                     }
                     steering.insert(earlier);
                 }
             }
         }
+        Ok(())
     }
 
     /// Takes back the choice of each other name `package`, chosen for
     /// `step`, provides at no version, and reports whether it took one
     /// back: `package` answers such a name, so its choice reserves nothing.
     /// A steering choice is kept.
-    fn release(&mut self, step: Step, package: PackageId, steering: &BTreeSet<NameId>) -> bool {
+    fn release(
+        &mut self,
+        step: Step,
+        package: PackageId,
+        steering: &BTreeSet<NameId>,
+    ) -> Work<bool> {
         let mut released = false;
-        for &(provided, version) in &self.universe.package(package).provides {
+        let provides = &self.universe.package(package).provides;
+        self.spend(provides.len())?;
+        for &(provided, version) in provides {
             let other = Step::Name(provided);
             if version.is_some() || other == step || steering.contains(&provided) {
                 continue;
@@ -640,34 +778,45 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                 .get(&other)
                 .is_some_and(|&chosen| chosen != package)
             {
-                self.remove(other);
+                self.remove(other)?;
                 released = true;
             }
         }
-        released
+        Ok(released)
     }
 
     /// Gives each name of `blocked` its best candidate again where that
     /// fits now, and the name stops steering; or else its best candidate
     /// that fits.
-    fn refit(&mut self, blocked: &mut BTreeSet<NameId>, steering: &mut BTreeSet<NameId>) {
+    fn refit(
+        &mut self,
+        blocked: &mut BTreeSet<NameId>,
+        steering: &mut BTreeSet<NameId>,
+    ) -> Work<()> {
+        self.spend(blocked.len())?;
         for name in blocked.clone() {
-            let ranked = self.ranked(name);
+            let ranked = self.ranked(name)?;
             let Some(&best) = ranked.first() else {
                 continue;
             };
             if self.by_step.get(&Step::Name(name)) == Some(&best) {
                 continue;
             }
-            self.remove(Step::Name(name));
-            if self.fits(best) {
-                self.insert(Step::Name(name), best);
+            self.remove(Step::Name(name))?;
+            if self.fits(best)? {
+                self.insert(Step::Name(name), best)?;
                 blocked.remove(&name);
                 steering.remove(&name);
-            } else if let Some(next) = ranked.into_iter().find(|&candidate| self.fits(candidate)) {
-                self.insert(Step::Name(name), next);
+                continue;
+            }
+            for candidate in ranked {
+                if self.fits(candidate)? {
+                    self.insert(Step::Name(name), candidate)?;
+                    break;
+                }
             }
         }
+        Ok(())
     }
 
     /// Gives each earlier name a dependency of `turn` with a single
@@ -675,34 +824,41 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
     /// condition has such a dependency installed with it at once
     /// (`install-if/a-dependency-with-one-candidate-is-installed-at-once`).
     /// A name whose choice completes `turn`'s condition keeps it
-    /// ([`completes`]), and a candidate that cannot be installed beside
-    /// `turn` answers nothing
+    /// ([`Choices::completes`]), and a candidate that cannot be installed
+    /// beside `turn` answers nothing
     /// (`install-if/a-dependency-with-one-candidate-that-cannot-stand-beside-its-package-answers-nothing`).
-    fn answer_earlier(&mut self, turn: PackageId, steering: &mut BTreeSet<NameId>) {
+    fn answer_earlier(&mut self, turn: PackageId, steering: &mut BTreeSet<NameId>) -> Work<()> {
         let universe = self.universe;
+        let open = self.open;
         for &(needed, entry) in &universe.package(turn).depends {
+            self.spend(universe.name(needed).providers.len().saturating_add(1))?;
             let mut answering = universe
                 .admitted(needed, Some(entry))
-                .filter(|&(package, _)| (self.open)(package))
+                .filter(|&(package, _)| open(package))
                 .map(|(package, _)| package);
             let (Some(only), None) = (answering.next(), answering.next()) else {
                 continue;
             };
-            if !compatible(universe, turn, only) {
+            if !self.compatible(turn, only)? {
                 continue;
             }
-            for &(provided, _) in &universe.package(only).provides {
+            let provides = &universe.package(only).provides;
+            self.spend(provides.len())?;
+            for &(provided, _) in provides {
                 let step = Step::Name(provided);
-                if provided != needed
-                    && self.by_step.get(&step).is_some_and(|&chosen| {
-                        chosen != only && !completes(universe, chosen, Step::Turn(turn))
-                    })
-                {
-                    self.insert(step, only);
+                if provided == needed {
+                    continue;
+                }
+                let Some(&chosen) = self.by_step.get(&step) else {
+                    continue;
+                };
+                if chosen != only && !self.completes(chosen, Step::Turn(turn))? {
+                    self.insert(step, only)?;
                     steering.insert(provided);
                 }
             }
         }
+        Ok(())
     }
 
     /// Whether `candidate`, for `name`, would override through a `!` entry
@@ -726,36 +882,32 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         requested: &BTreeMap<NameId, &Dependency>,
         name: NameId,
         candidate: PackageId,
-    ) -> bool {
+    ) -> Work<bool> {
         let universe = self.universe;
-        universe
-            .package(candidate)
-            .conflicts
-            .iter()
-            .any(|&(forbidden, _)| {
-                self.provided
-                    .get(&forbidden)
-                    .into_iter()
-                    .flatten()
-                    .filter(|&&other| forbids(universe, candidate, other))
-                    .any(|&other| {
-                        let needs = universe
-                            .package(other)
-                            .depends
-                            .iter()
-                            .any(|&(needed, _)| needed == name);
-                        self.steps_except(other, Step::Name(name))
-                            .into_iter()
-                            .any(|earlier| {
-                                let Step::Name(earlier) = earlier else {
-                                    return false;
-                                };
-                                requested.get(&earlier).is_some_and(|&entry| {
-                                    universe.answers(other, earlier, Some(entry))
-                                }) || (needs && !self.provides_alone(requested, earlier, other))
-                            })
-                    })
-            })
+        for &(forbidden, _) in &universe.package(candidate).conflicts {
+            self.spend(1)?;
+            for &other in self.provided.get(&forbidden).into_iter().flatten() {
+                if !self.forbids(candidate, other)? {
+                    continue;
+                }
+                let depends = &universe.package(other).depends;
+                self.spend(depends.len())?;
+                let needs = depends.iter().any(|&(needed, _)| needed == name);
+                for earlier in self.steps_except(other, Step::Name(name))? {
+                    let Step::Name(earlier) = earlier else {
+                        continue;
+                    };
+                    let admitted = match requested.get(&earlier) {
+                        Some(&entry) => self.answers(other, earlier, entry)?,
+                        None => false,
+                    };
+                    if admitted || (needs && !self.provides_alone(requested, earlier, other)?) {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+        Ok(false)
     }
 
     /// Whether `chosen`, the choice for `name`, is all `name` has: `name` is
@@ -769,35 +921,41 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         requested: &BTreeMap<NameId, &Dependency>,
         name: NameId,
         chosen: PackageId,
-    ) -> bool {
+    ) -> Work<bool> {
         let universe = self.universe;
-        !universe.name(name).real
-            && !requested.contains_key(&name)
-            && !self.ranked(name).into_iter().any(|candidate| {
-                universe.package(candidate).name != universe.package(chosen).name
-                    && self
-                        .against(candidate, false)
-                        .iter()
-                        .all(|&other| other == chosen)
-            })
+        if universe.name(name).real || requested.contains_key(&name) {
+            return Ok(false);
+        }
+        for candidate in self.ranked(name)? {
+            if universe.package(candidate).name != universe.package(chosen).name
+                && self
+                    .against(candidate, false)?
+                    .iter()
+                    .all(|&other| other == chosen)
+            {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// The steps `package` is the choice for, `step` left out.
-    fn steps_except(&self, package: PackageId, step: Step) -> Vec<Step> {
-        self.steps_of
-            .get(&package)
+    fn steps_except(&self, package: PackageId, step: Step) -> Work<Vec<Step>> {
+        let steps = self.steps_of.get(&package);
+        self.spend(steps.map_or(0, BTreeSet::len))?;
+        Ok(steps
             .into_iter()
             .flatten()
             .copied()
             .filter(|&other| other != step)
-            .collect()
+            .collect())
     }
 
     /// The steps a walk from the request reaches through the choices: from
     /// a name with a choice, that package's dependencies; from one without,
     /// its best candidate's; and each chosen turn whose condition the
     /// packages reached complete, with its dependencies.
-    fn reached(&self, request: &Request) -> BTreeSet<Step> {
+    fn reached(&self, request: &Request) -> Work<BTreeSet<Step>> {
         let universe = self.universe;
         let roots = request
             .entries()
@@ -809,11 +967,11 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
     /// The package the walk through the choices takes for `name`: its
     /// choice, or else its best candidate. A name's choice is always a
     /// candidate for it.
-    fn taken(&self, name: NameId) -> Option<PackageId> {
-        self.by_step
-            .get(&Step::Name(name))
-            .copied()
-            .or_else(|| self.ranked(name).first().copied())
+    fn taken(&self, name: NameId) -> Work<Option<PackageId>> {
+        if let Some(&chosen) = self.by_step.get(&Step::Name(name)) {
+            return Ok(Some(chosen));
+        }
+        Ok(self.ranked(name)?.first().copied())
     }
 
     /// Whether the walk from the request through the choices
@@ -828,15 +986,16 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         requested: &BTreeMap<NameId, &Dependency>,
         step: Step,
         earlier: Step,
-    ) -> bool {
+    ) -> Work<bool> {
         let (Step::Name(name), Step::Name(avoid)) = (step, earlier) else {
-            return true;
+            return Ok(true);
         };
-        self.reached_back(requested, name, avoid)
-            .unwrap_or_else(|| {
-                self.reached_from(requested.keys().copied(), Some(avoid))
-                    .contains(&step)
-            })
+        match self.reached_back(requested, name, avoid)? {
+            Some(reached) => Ok(reached),
+            None => Ok(self
+                .reached_from(requested.keys().copied(), Some(avoid))?
+                .contains(&step)),
+        }
     }
 
     /// What a search back from `name` settles of whether the walk from
@@ -853,45 +1012,48 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         requested: &BTreeMap<NameId, &Dependency>,
         name: NameId,
         avoid: NameId,
-    ) -> Option<bool> {
+    ) -> Work<Option<bool>> {
         let universe = self.universe;
         let mut seen: BTreeSet<NameId> = BTreeSet::new();
         let mut looked: BTreeSet<PackageId> = BTreeSet::new();
         // A package leads on where the walk takes it for a name, or reaches
         // it as a chosen turn: the names it is taken for are searched back
         // from, and a turn's later, once names alone have led nowhere.
-        let mut look = |package: PackageId, stack: &mut Vec<NameId>, turns: &mut Vec<PackageId>| {
-            if looked.insert(package) {
-                stack.extend(
-                    universe
-                        .package(package)
-                        .provides
-                        .iter()
-                        .map(|&(provided, _)| provided)
-                        .filter(|&provided| self.taken(provided) == Some(package)),
-                );
-                if self.by_step.contains_key(&Step::Turn(package)) {
-                    turns.push(package);
+        let mut look =
+            |package: PackageId, stack: &mut Vec<NameId>, turns: &mut Vec<PackageId>| -> Work<()> {
+                self.spend(1)?;
+                if looked.insert(package) {
+                    for &(provided, _) in &universe.package(package).provides {
+                        if self.taken(provided)? == Some(package) {
+                            stack.push(provided);
+                        }
+                    }
+                    if self.by_step.contains_key(&Step::Turn(package)) {
+                        turns.push(package);
+                    }
                 }
-            }
-        };
+                Ok(())
+            };
         let mut stack = vec![name];
         let mut turns: Vec<PackageId> = Vec::new();
         let mut alone = true;
         loop {
             while let Some(current) = stack.pop() {
+                self.spend(1)?;
                 if current == avoid || !seen.insert(current) {
                     continue;
                 }
                 if requested.contains_key(&current) {
-                    return alone.then_some(true);
+                    return Ok(alone.then_some(true));
                 }
-                for package in universe.name(current).dependent_packages() {
-                    look(package, &mut stack, &mut turns);
+                let dependents = universe.name(current);
+                self.spend(dependents.dependents.len())?;
+                for package in dependents.dependent_packages() {
+                    look(package, &mut stack, &mut turns)?;
                 }
             }
             if turns.is_empty() {
-                return Some(false);
+                return Ok(Some(false));
             }
             // A chosen turn is reached once a package reached answers each
             // entry of its condition that is not a `!` entry: the search goes
@@ -899,12 +1061,14 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
             alone = false;
             for turn in core::mem::take(&mut turns) {
                 let condition = &universe.package(turn).condition;
+                self.spend(condition.len())?;
                 if condition.iter().all(|(_, entry)| entry.is_conflict()) {
-                    return None;
+                    return Ok(None);
                 }
                 for &(named, entry) in condition.iter().filter(|(_, entry)| !entry.is_conflict()) {
+                    self.spend(universe.name(named).providers.len())?;
                     for (provider, _) in universe.admitted(named, Some(entry)) {
-                        look(provider, &mut stack, &mut turns);
+                        look(provider, &mut stack, &mut turns)?;
                     }
                 }
             }
@@ -917,52 +1081,146 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         &self,
         roots: impl IntoIterator<Item = NameId>,
         avoid: Option<NameId>,
-    ) -> BTreeSet<Step> {
+    ) -> Work<BTreeSet<Step>> {
         let universe = self.universe;
         let mut reached: BTreeSet<Step> = BTreeSet::new();
         let mut live: BTreeSet<PackageId> = BTreeSet::new();
         let mut stack: Vec<NameId> = roots.into_iter().collect();
-        let depends = |package: PackageId| {
-            universe
-                .package(package)
-                .depends
-                .iter()
-                .map(|&(needed, _)| needed)
+        let depends = |package: PackageId| -> Work<_> {
+            let depends = &universe.package(package).depends;
+            self.spend(depends.len())?;
+            Ok(depends.iter().map(|&(needed, _)| needed))
         };
         loop {
             while let Some(name) = stack.pop() {
+                self.spend(1)?;
                 if Some(name) == avoid || !reached.insert(Step::Name(name)) {
                     continue;
                 }
-                if let Some(chosen) = self.taken(name) {
+                if let Some(chosen) = self.taken(name)? {
                     live.insert(chosen);
-                    stack.extend(depends(chosen));
+                    stack.extend(depends(chosen)?);
                 }
             }
+            self.spend(self.by_step.len())?;
             for (&step, &package) in &self.by_step {
                 if !matches!(step, Step::Turn(_)) || reached.contains(&step) {
                     continue;
                 }
-                let completed = universe
-                    .package(package)
-                    .condition
-                    .iter()
-                    .all(|&(name, entry)| {
-                        entry.is_conflict()
-                            || live
-                                .iter()
-                                .any(|&other| universe.answers(other, name, Some(entry)))
-                    });
+                let mut completed = true;
+                for &(name, entry) in &universe.package(package).condition {
+                    self.spend(1)?;
+                    if entry.is_conflict() {
+                        continue;
+                    }
+                    let mut answered = false;
+                    for &other in &live {
+                        if self.answers(other, name, entry)? {
+                            answered = true;
+                            break;
+                        }
+                    }
+                    if !answered {
+                        completed = false;
+                        break;
+                    }
+                }
                 if completed {
                     reached.insert(step);
                     live.insert(package);
-                    stack.extend(depends(package));
+                    stack.extend(depends(package)?);
                 }
             }
             if stack.is_empty() {
-                return reached;
+                return Ok(reached);
             }
         }
+    }
+
+    /// Whether `package` is a candidate for `name` that `entry` admits
+    /// ([`Universe::answers`]).
+    fn answers(&self, package: PackageId, name: NameId, entry: &Dependency) -> Work<bool> {
+        let universe = self.universe;
+        self.spend(universe.package(package).provides.len().saturating_add(1))?;
+        Ok(universe.answers(package, name, Some(entry)))
+    }
+
+    /// Whether `a` and `b` hold a name against each other
+    /// ([`Universe::holds_against`]).
+    fn holds_against(&self, a: PackageId, b: PackageId) -> Work<bool> {
+        let universe = self.universe;
+        let (a_provides, b_provides) = (
+            universe.package(a).provides.len(),
+            universe.package(b).provides.len(),
+        );
+        self.spend(a_provides.saturating_mul(b_provides).saturating_mul(2))?;
+        Ok(universe.holds_against(a, b))
+    }
+
+    /// Whether a `!` entry of `by` forbids `package`.
+    fn forbids(&self, by: PackageId, package: PackageId) -> Work<bool> {
+        let universe = self.universe;
+        let conflicts = &universe.package(by).conflicts;
+        let provides = universe.package(package).provides.len();
+        self.spend(conflicts.len().saturating_mul(provides.saturating_add(1)))?;
+        Ok(by != package
+            && conflicts
+                .iter()
+                .any(|&(name, entry)| universe.answers(package, name, Some(entry))))
+    }
+
+    /// Whether `a` and `b` may both be installed: neither holds a name the
+    /// other provides, and neither forbids the other.
+    fn compatible(&self, a: PackageId, b: PackageId) -> Work<bool> {
+        Ok(
+            a == b
+                || (!self.holds_against(a, b)? && !self.forbids(a, b)? && !self.forbids(b, a)?),
+        )
+    }
+
+    /// Whether the choice of `chosen` for `earlier` stands against an
+    /// override by the choice for `by`. A name some package carries that
+    /// the request or the world names keeps a package its entry admits
+    /// against a turn and against a name packages only provide
+    /// (`decision-order/a-requested-name-some-package-carries-keeps-its-choice-against-a-provided-name`,
+    /// `install-if/a-requested-name-some-package-carries-keeps-its-choice-against-a-turn`).
+    /// A carried name's choice still overrides it
+    /// (`decision-order/a-requested-name-some-package-carries-follows-a-carried-name`),
+    /// and so does any choice where the entry does not admit it
+    /// (`decision-order/a-requested-name-some-package-carries-is-steered-from-a-package-it-does-not-admit`).
+    fn stands(
+        &self,
+        requested: &BTreeMap<NameId, &Dependency>,
+        earlier: Step,
+        chosen: PackageId,
+        by: Step,
+    ) -> Work<bool> {
+        let universe = self.universe;
+        let Step::Name(name) = earlier else {
+            return Ok(false);
+        };
+        let Some(&entry) = requested.get(&name) else {
+            return Ok(false);
+        };
+        let by_carried = matches!(by, Step::Name(by) if universe.name(by).real);
+        Ok(universe.name(name).real && !by_carried && self.answers(chosen, name, entry)?)
+    }
+
+    /// Whether `package` is a candidate for a name the condition of the
+    /// turn `step` states: a package chosen for its turn overrides no
+    /// choice that completes its condition
+    /// (`install-if/a-package-whose-condition-holds-does-not-steer-the-choice-completing-it`).
+    fn completes(&self, package: PackageId, step: Step) -> Work<bool> {
+        let universe = self.universe;
+        let Step::Turn(turn) = step else {
+            return Ok(false);
+        };
+        let condition = &universe.package(turn).condition;
+        let provides = universe.package(package).provides.len();
+        self.spend(condition.len().saturating_mul(provides.saturating_add(1)))?;
+        Ok(condition
+            .iter()
+            .any(|&(name, _)| universe.package(package).candidacy(name).is_some()))
     }
 }
 
@@ -972,63 +1230,4 @@ enum Index {
     Held,
     Provided,
     Forbidding,
-}
-
-/// Whether the choice of `chosen` for `earlier` stands against an override
-/// by the choice for `by`. A name some package carries that the request or
-/// the world names keeps a package its entry admits against a turn and
-/// against a name packages only provide
-/// (`decision-order/a-requested-name-some-package-carries-keeps-its-choice-against-a-provided-name`,
-/// `install-if/a-requested-name-some-package-carries-keeps-its-choice-against-a-turn`).
-/// A carried name's choice still overrides it
-/// (`decision-order/a-requested-name-some-package-carries-follows-a-carried-name`),
-/// and so does any choice where the entry does not admit it
-/// (`decision-order/a-requested-name-some-package-carries-is-steered-from-a-package-it-does-not-admit`).
-fn stands(
-    universe: &Universe<'_>,
-    requested: &BTreeMap<NameId, &Dependency>,
-    earlier: Step,
-    chosen: PackageId,
-    by: Step,
-) -> bool {
-    let Step::Name(name) = earlier else {
-        return false;
-    };
-    let Some(&entry) = requested.get(&name) else {
-        return false;
-    };
-    let by_carried = matches!(by, Step::Name(by) if universe.name(by).real);
-    universe.name(name).real && !by_carried && universe.answers(chosen, name, Some(entry))
-}
-
-/// Whether `package` is a candidate for a name the condition of the turn
-/// `step` states: a package chosen for its turn overrides no choice that
-/// completes its condition
-/// (`install-if/a-package-whose-condition-holds-does-not-steer-the-choice-completing-it`).
-fn completes(universe: &Universe<'_>, package: PackageId, step: Step) -> bool {
-    let Step::Turn(turn) = step else {
-        return false;
-    };
-    universe
-        .package(turn)
-        .condition
-        .iter()
-        .any(|&(name, _)| universe.package(package).candidacy(name).is_some())
-}
-
-/// Whether a `!` entry of `by` forbids `package`.
-fn forbids(universe: &Universe<'_>, by: PackageId, package: PackageId) -> bool {
-    by != package
-        && universe
-            .package(by)
-            .conflicts
-            .iter()
-            .any(|&(name, entry)| universe.answers(package, name, Some(entry)))
-}
-
-/// Whether `a` and `b` may both be installed: neither holds a name the
-/// other provides, and neither forbids the other.
-fn compatible(universe: &Universe<'_>, a: PackageId, b: PackageId) -> bool {
-    a == b
-        || (!universe.holds_against(a, b) && !forbids(universe, a, b) && !forbids(universe, b, a))
 }
