@@ -1,0 +1,29 @@
+[statement]
+As
+`a-requested-name-waits-for-no-dependency-of-two-candidates-one-of-which-provides-it`,
+with `f` 3 providing `zb` at version 1: apk installs `zb` 3, which keeps
+`f` 3 out, then `f` 1.
+
+[repository]
+P:f
+V:3
+p:zb=1
+
+P:f
+V:1
+
+P:zb
+V:3
+
+P:c
+V:1
+D:f
+
+[request]
+c
+zb
+
+[answer apk-tools 3.0.10-r1]
+install f 1
+install c 1
+install zb 3

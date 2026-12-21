@@ -3,7 +3,9 @@ A provided name's single candidate stating two entries on one name has
 that name decided on the first before the candidate is installed: `v`'s
 one candidate `p1` needs `lib>0` and then `lib<2`; apk installs `lib` 2.0
 and cannot install `p1` beside it, and refuses. Requested by its own name,
-`p1` gets `lib` 1.0. Observed; the rule is not yet known.
+`p1` gets `lib` 1.0, as it does where it states `lib<2` first, or another
+entry between the two, or where `v` has a second candidate. Observed; the
+rule is not yet known.
 
 [repository]
 P:app

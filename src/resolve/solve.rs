@@ -1288,11 +1288,17 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     /// and each that would install a candidate for `name` otherwise: a
     /// carried name a candidate carries, and the names that would require
     /// one, through packages nothing requires yet
-    /// (`decision-order/a-name-a-candidate-carries-is-decided-first`).
+    /// (`decision-order/a-name-a-candidate-carries-is-decided-first`). For
+    /// a name the request or the world names, a carried name a candidate
+    /// carries counts only where it is named so too, or has a single
+    /// candidate
+    /// (`decision-order/a-requested-name-waits-for-a-requested-name-a-candidate-carries`,
+    /// `decision-order/a-requested-name-waits-for-no-dependency-of-two-candidates-one-of-which-provides-it`).
     ///
     /// Nothing changes while it looks, so it asks each name for its single
     /// candidate once, and keeps the names it has found and gone through
-    /// in sets.
+    /// in sets; how many candidates a carried name has, it asks at most
+    /// once for each candidate for `name`.
     fn requirers(&self, name: NameId, visited: &BTreeSet<NameId>) -> Vec<NameId> {
         let universe = self.universe;
         let mut found: Vec<(usize, NameId)> = Vec::new();
@@ -1356,6 +1362,11 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             .iter()
             .map(|&(package, _)| (package, true))
             .collect();
+        // A name the request or the world names waits for a pending name
+        // a candidate carries only where that name is named so too, or has
+        // a single candidate
+        // (`decision-order/a-requested-name-waits-for-no-dependency-of-two-candidates-one-of-which-provides-it`).
+        let asked = self.state(name).asked;
         while let Some((package, candidate)) = climb.pop() {
             if !seen.insert(package) {
                 continue;
@@ -1373,7 +1384,13 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
                     continue;
                 }
                 if self.state(provided).pending {
-                    consider(provided, None, &mut found);
+                    if !(asked
+                        && candidate
+                        && !self.state(provided).asked
+                        && self.candidates(provided).len() != 1)
+                    {
+                        consider(provided, None, &mut found);
+                    }
                     continue;
                 }
                 for dependent in universe.name(provided).dependent_packages() {

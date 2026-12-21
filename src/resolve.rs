@@ -114,7 +114,13 @@
 //!   `decision-order/a-requirer-whose-candidate-cannot-be-chosen-waits`);
 //!   and after one that would install one of its candidates: a name a
 //!   candidate carries, and what would require that name
-//!   (`decision-order/a-name-a-candidate-carries-is-decided-first`). A
+//!   (`decision-order/a-name-a-candidate-carries-is-decided-first`), though
+//!   a name the request or the world names waits for a name a candidate
+//!   carries only where that name is named so too, or has a single
+//!   candidate
+//!   (`decision-order/a-requested-name-waits-for-a-requested-name-a-candidate-carries`,
+//!   `decision-order/a-requested-name-waits-for-no-dependency-of-two-candidates-one-of-which-provides-it`,
+//!   `decision-order/a-requested-name-waits-for-no-dependency-of-two-candidates-one-of-which-holds-it`). A
 //!   provided name is decided there only if no other name could still
 //!   require it: no package depending on it is a candidate for a name
 //!   pending or reached by the walk for the preliminary choices, but a

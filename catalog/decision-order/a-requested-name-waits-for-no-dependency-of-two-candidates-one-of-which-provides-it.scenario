@@ -1,0 +1,32 @@
+[statement]
+A name the request names is not decided after a pending name one of its
+candidates carries where that name has another candidate and the request
+does not name it: `c` and `zb` are requested, `c` 1 needs `f`, `f` 3
+provides `zb` at no version and `f` 1 nothing, and `zb` 3 carries `zb`.
+apk installs `zb` 3, which keeps `f` 3 out, then `f` 1. Contrast
+`a-name-a-candidate-carries-is-decided-first`, where the name is not
+requested and `openblas` has one candidate.
+
+[repository]
+P:f
+V:3
+p:zb
+
+P:f
+V:1
+
+P:zb
+V:3
+
+P:c
+V:1
+D:f
+
+[request]
+c
+zb
+
+[answer apk-tools 3.0.10-r1]
+install f 1
+install c 1
+install zb 3

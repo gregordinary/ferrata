@@ -1,0 +1,20 @@
+[statement]
+A name the request names is decided after a pending name one of its
+candidates carries where the request names that name too: `blas` and
+`openblas` are requested, and `openblas` provides `blas` at no version.
+apk installs `openblas` alone.
+
+[repository]
+P:blas
+V:3
+
+P:openblas
+V:1
+p:blas
+
+[request]
+blas
+openblas
+
+[answer apk-tools 3.0.10-r1]
+install openblas 1

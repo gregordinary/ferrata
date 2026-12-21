@@ -5,7 +5,10 @@ of that name provides the requested name at no version: `c` and `b` are
 requested, `c` 1 needs `f`, `f` 3 provides `b` at no version, `f` 1
 provides nothing, and `b` 3 carries `b`. apk installs `b` 3, which keeps
 `f` 3 out, then `f` 1, where deciding `f` first would install `f` 3, which
-answers `b`.
+answers `b`. With the requested name after `f` in name order, so that the
+walk numbers it last, this is
+`a-requested-name-waits-for-no-dependency-of-two-candidates-one-of-which-provides-it`;
+here the walk numbers `f` after `b`, and apk still decides `b` first.
 
 [repository]
 P:f

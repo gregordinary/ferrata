@@ -120,6 +120,15 @@ and in what way.
   alone; over Alpine v3.24, 2,000 layered pairs, 2,000 whose root is
   installed from v3.23, and 2,000 such pairs whose request also upgrades
   the first name; and over 15,000 generated repositories and requests.
+- A name the request or the world names is no longer decided after a name
+  one of its candidates carries, where neither the request nor the world
+  names that name and it has more than one candidate: apk decides the
+  requested name first. No answer over Alpine measured changes: over
+  Alpine v3.24 and v3.23, every name alone; over Alpine v3.24, 2,000
+  layered pairs, 2,000 whose root is installed from v3.23, and 2,000 such
+  pairs whose request also upgrades the first name. Of 15,000 generated
+  repositories and requests, 266 are answered otherwise than apk-tools
+  3.0.10 answers them, where 267 were.
 
 ### Fixed
 
