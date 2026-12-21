@@ -1,0 +1,22 @@
+[statement]
+A provider of a name is passed over where any version of the name's own
+package forbids it: `f` 1 forbids `d`, `f` 2 does not, and `d` 3 provides
+`f` at 3. apk takes `f` 2, which is not the version forbidding `d`.
+
+[repository]
+P:f
+V:2
+
+P:f
+V:1
+D:!d
+
+P:d
+V:3
+p:f=3
+
+[request]
+f
+
+[answer apk-tools 3.0.10-r1]
+install f 2

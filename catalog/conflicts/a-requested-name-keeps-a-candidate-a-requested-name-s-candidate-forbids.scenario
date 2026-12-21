@@ -1,0 +1,27 @@
+[statement]
+A candidate of a requested name steers no other requested name: `f` and
+`c` are requested; of `f` 3 and `f` 2, `f` 2 forbids `c>1`. apk takes `c`
+3
+(`conflicts/a-requested-name-passes-over-a-candidate-a-required-name-s-candidate-forbids`).
+
+[repository]
+P:f
+V:2
+D:!c>1
+
+P:f
+V:3
+
+P:c
+V:3
+
+P:c
+V:1
+
+[request]
+f
+c
+
+[answer apk-tools 3.0.10-r1]
+install c 3
+install f 3

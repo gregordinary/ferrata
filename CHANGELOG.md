@@ -23,7 +23,10 @@ and in what way.
   entry stating no version, or one whose operator admits every ordering,
   and no other: not one admitting earlier versions, in a dependency, a
   request, a condition or a `!` entry. `Dependency::admits_no_version` and
-  `Record::answers` say so, as every resolution does.
+  `Record::answers` say so, as every resolution does. A provider of a name
+  that a package carrying the name forbids is passed over for it, and so
+  is a candidate of a name the request names that a candidate of a name
+  packages require forbids, as 3.0.10 passes them over.
 
 - The preliminary choices, the choices apk makes for names it has yet to
   decide so that they steer the decisions it makes first, are held to a

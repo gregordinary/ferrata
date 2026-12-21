@@ -1410,6 +1410,14 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             .into_iter()
             .filter(|&(package, _)| !holds_any(universe, package, &negated))
             .collect();
+        let forbidden: Vec<bool> = candidates
+            .iter()
+            .map(|&(package, _)| self.forbidden_ahead(name, package))
+            .collect();
+        if forbidden.contains(&true) && forbidden.contains(&false) {
+            let mut forbidden = forbidden.into_iter();
+            candidates.retain(|_| forbidden.next() == Some(false));
+        }
         if let Some(narrowed) = self.narrowing(name, &candidates) {
             candidates.retain(|(package, _)| narrowed.contains(package));
         }
@@ -1508,6 +1516,49 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             }
         }
         narrowed.filter(|set| candidates.iter().any(|(package, _)| set.contains(package)))
+    }
+
+    /// Whether `candidate`, for `name`, is passed over for a `!` entry
+    /// naming the name it carries of a package that could still be
+    /// installed, though that package is not chosen. Of a package carrying
+    /// `name` itself, where `candidate` only provides it
+    /// (`providers/a-provider-a-package-of-the-name-forbids-is-passed-over`,
+    /// `providers/a-provider-another-version-of-the-name-forbids-is-passed-over`),
+    /// but not by a name `candidate` provides
+    /// (`providers/a-provider-forbidden-through-a-name-it-provides-is-not-passed-over`),
+    /// nor by another provider
+    /// (`providers/a-provider-another-provider-forbids-is-not-passed-over`).
+    /// And for a name the request or the world names, of a package
+    /// carrying a name packages require, pending, which neither names
+    /// (`conflicts/a-requested-name-passes-over-a-candidate-a-required-name-s-candidate-forbids`),
+    /// but not where that name is requested too
+    /// (`conflicts/a-requested-name-keeps-a-candidate-a-requested-name-s-candidate-forbids`),
+    /// nor for a name only packages require
+    /// (`conflicts/a-required-name-keeps-a-candidate-a-required-name-s-candidate-forbids`).
+    /// The decision passes such candidates over where another is left.
+    fn forbidden_ahead(&self, name: NameId, candidate: PackageId) -> bool {
+        let universe = self.universe;
+        let carried = universe.package(candidate).name;
+        let asked = self.state(name).asked;
+        universe.name(carried).forbidders.iter().any(|&by| {
+            if by == candidate || self.fate(by) != Fate::Open {
+                return false;
+            }
+            let by_name = universe.package(by).name;
+            let ahead = if by_name == name {
+                carried != name
+            } else {
+                asked && self.state(by_name).pending && !self.state(by_name).asked
+            };
+            ahead
+                && universe
+                    .package(by)
+                    .conflicts
+                    .iter()
+                    .any(|&(named, entry)| {
+                        named == carried && universe.answers(candidate, carried, Some(entry))
+                    })
+        })
     }
 
     /// Rules out each candidate for `name` with a dependency no package

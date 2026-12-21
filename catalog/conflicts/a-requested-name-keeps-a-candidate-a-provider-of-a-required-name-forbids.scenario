@@ -1,0 +1,35 @@
+[statement]
+A requested name is not steered by a `!` entry of a package that only
+provides a name a package requires: `b` needs `v`, which `f` 2 and `f` 3
+provide at their versions; `f` 2 forbids `c>1`; `b` and `c` are
+requested. apk takes `c` 3
+(`conflicts/a-requested-name-passes-over-a-candidate-a-required-name-s-candidate-forbids`).
+
+[repository]
+P:b
+V:2
+D:v
+
+P:f
+V:2
+D:!c>1
+p:v=2
+
+P:f
+V:3
+p:v=3
+
+P:c
+V:3
+
+P:c
+V:1
+
+[request]
+b
+c
+
+[answer apk-tools 3.0.10-r1]
+install f 3
+install b 2
+install c 3

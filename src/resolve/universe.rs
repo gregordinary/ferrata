@@ -123,6 +123,9 @@ pub(super) struct Name<'a> {
     /// Every package whose `install_if` condition names the name, in the
     /// order added.
     pub(super) triggers: Vec<PackageId>,
+    /// Every package with a `!` entry naming the name, once each, in the
+    /// order added.
+    pub(super) forbidders: Vec<PackageId>,
 }
 
 impl Name<'_> {
@@ -224,6 +227,11 @@ impl<'a> Universe<'a> {
             let needed = self.intern(entry.name().as_bytes());
             if entry.is_conflict() {
                 conflicts.push((needed, entry));
+                if let Some(name) = self.names.get_mut(needed.index())
+                    && name.forbidders.last() != Some(&id)
+                {
+                    name.forbidders.push(id);
+                }
                 continue;
             }
             if let Some(name) = self.names.get_mut(needed.index()) {
@@ -322,6 +330,7 @@ impl<'a> Universe<'a> {
             real: false,
             dependents: Vec::new(),
             triggers: Vec::new(),
+            forbidders: Vec::new(),
         });
         self.ids.insert(text, id);
         id

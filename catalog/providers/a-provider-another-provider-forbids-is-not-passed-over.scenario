@@ -1,0 +1,20 @@
+[statement]
+A provider is passed over only for a `!` entry of a package carrying the
+name: `e` 1, which provides `f` at 2, forbids `d`, which provides `f` at 3,
+and apk takes `d` 2.
+
+[repository]
+P:d
+V:2
+p:f=3
+
+P:e
+V:1
+p:f=2
+D:!d
+
+[request]
+f
+
+[answer apk-tools 3.0.10-r1]
+install d 2

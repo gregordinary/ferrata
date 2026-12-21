@@ -1,0 +1,37 @@
+[statement]
+A name only packages require is not steered by a candidate of another:
+`b` needs `f`, of which `f` 2 forbids `c>1`, and `d` needs `c`; `b` and `d`
+are requested. apk takes `c` 3
+(`conflicts/a-requested-name-passes-over-a-candidate-a-required-name-s-candidate-forbids`).
+
+[repository]
+P:b
+V:2
+D:f
+
+P:f
+V:2
+D:!c>1
+
+P:f
+V:3
+
+P:d
+V:1
+D:c
+
+P:c
+V:3
+
+P:c
+V:1
+
+[request]
+b
+d
+
+[answer apk-tools 3.0.10-r1]
+install f 3
+install b 2
+install c 3
+install d 1
