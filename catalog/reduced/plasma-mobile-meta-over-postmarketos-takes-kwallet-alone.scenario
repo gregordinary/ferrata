@@ -5,8 +5,13 @@ keeps are all Alpine's. `webkit2gtk-6.0`, reached through `bluedevil`,
 `obexd` and `evolution-data-server`, needs
 `dbus:org.freedesktop.Secrets`, which `kwallet` and `oo7-server`, of no
 priority, provide at no version; `plasma-workspace` needs `kwallet`
-through `so:libKF6Wallet.so.6`. apk installs `kwallet` alone, where
-ferrata adds `oo7-server`. Observed; the secrets family.
+through `so:libKF6Wallet.so.6`. `oo7-server-openrc`, whose condition
+names `oo7-server`, needs `oo7-server`, which would keep the choice of
+`oo7-server` for the secrets name standing, but leads the walk through the
+choices nowhere
+(`install-if/a-dependency-a-condition-names-leads-the-walk-through-the-choices-nowhere`):
+`kwallet`, chosen for `so:libKF6Wallet.so.6`, answers the secrets name, and
+apk installs `kwallet` alone.
 
 [repository]
 P:iso-codes-lang

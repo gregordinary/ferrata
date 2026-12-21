@@ -99,6 +99,9 @@
 //!   condition does not hold lead nowhere, and one reaching the choice
 //!   outside such packages as well, after the name or not, lets it steer
 //!   (`install-if/a-dependency-required-outside-the-condition-answers-a-name-it-names`).
+//!   A choice the walk reaches only through packages whose condition names
+//!   a name it holds is set aside for every name: it steers none
+//!   (`install-if/a-choice-reached-only-through-conditions-it-completes-answers-no-name`).
 //!   The first pass sets nothing aside.
 //!
 //! A choice steers its name's decision where it overrides, where it is a
@@ -118,7 +121,11 @@
 //! from its best candidate
 //! (`decision-order/a-name-nothing-requires-reserves-nothing`). A chosen
 //! turn counts where the packages chosen for the names reached complete
-//! its condition, and its dependencies are reached through it.
+//! its condition, and its dependencies are reached through it, but a
+//! dependency on a name its condition names, which the packages completing
+//! it answer already
+//! (`install-if/a-dependency-a-condition-names-leads-the-walk-through-the-choices-nowhere`,
+//! `reduced/lxcfs-takes-lua5-5`).
 //!
 //! The choices are made at most four times. Where the names reached still
 //! change the fourth time, the choices alternate: a name whose choice
@@ -1048,7 +1055,8 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
     /// The steps a walk from the request reaches through the choices: from
     /// a name with a choice, that package's dependencies; from one without,
     /// its best candidate's; and each chosen turn whose condition the
-    /// packages reached complete, with its dependencies.
+    /// packages reached complete, with its dependencies but those on a name
+    /// its condition names.
     fn reached(&self, request: &Request) -> Work<BTreeSet<Step>> {
         let universe = self.universe;
         let roots = request
@@ -1103,10 +1111,13 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
     }
 
     /// Whether the choice of `package` is set aside for `name`
-    /// ([`Choices::set_aside`]). Such a choice steers no choice of `name`:
-    /// it does not answer it, keep a candidate for it from fitting, or
-    /// override its choice. It does where the walk reaches it outside
-    /// such packages as well, after the name or not
+    /// ([`Choices::set_aside`]), or for a name `package` holds, which sets
+    /// it aside for every name
+    /// (`install-if/a-choice-reached-only-through-conditions-it-completes-answers-no-name`).
+    /// Such a choice steers no choice of `name`: it does not answer it,
+    /// keep a candidate for it from fitting, or override its choice. It
+    /// does where the walk reaches it outside such packages as well, after
+    /// the name or not
     /// (`install-if/a-dependency-required-outside-the-condition-answers-a-name-it-names`),
     /// and the walk goes only through the choices: a candidate not chosen
     /// and a package whose condition does not hold lead nowhere
@@ -1120,7 +1131,15 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         name: NameId,
     ) -> Work<bool> {
         let steps = self.steps_except(package, Step::Name(name))?;
-        self.set_aside(requested, &steps, name)
+        if self.set_aside(requested, &steps, name)? {
+            return Ok(true);
+        }
+        for held in self.universe.package(package).holds() {
+            if held != name && self.set_aside(requested, &steps, held)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Whether the choices for `steps` are set aside for `name`: the walk
@@ -1342,7 +1361,14 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                 if completed {
                     reached.insert(step);
                     live.insert(package);
-                    stack.extend(depends(package)?);
+                    // A name the condition names, the packages completing it
+                    // answer already: the walk does not go on to it.
+                    let condition = &universe.package(package).condition;
+                    stack.extend(depends(package)?.filter(|&needed| {
+                        !condition
+                            .iter()
+                            .any(|&(named, entry)| named == needed && !entry.is_conflict())
+                    }));
                 }
             }
             if stack.is_empty() {

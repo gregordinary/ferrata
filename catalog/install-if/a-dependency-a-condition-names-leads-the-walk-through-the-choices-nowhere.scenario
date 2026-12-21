@@ -1,0 +1,49 @@
+[statement]
+The walk through the choices goes on from a package whose condition the
+choices complete through its dependencies, but not to a name its own
+condition names, which the packages completing it answer already: `o`'s
+condition names `l4`, which `o` needs too. `t`'s condition leads the walk
+for the choices to `l4`, chosen for its own name, which answers `L` for
+`u`; the walk through the choices then reaches the name `l4` only through
+`o`'s dependency, so that choice lapses, and `L` takes `l5`, its best
+candidate. Contrast
+`a-choice-reached-only-through-conditions-it-completes-answers-no-name`.
+
+[repository]
+P:top
+V:1
+D:n u
+
+P:n
+V:1
+
+P:t
+V:1
+i:n l4
+
+P:l4
+V:1
+p:L
+
+P:l5
+V:1
+k:500
+p:L
+
+P:o
+V:1
+i:l4
+D:l4
+
+P:u
+V:1
+D:L
+
+[request]
+top
+
+[answer apk-tools 3.0.13-r0]
+install n 1
+install l5 1
+install u 1
+install top 1

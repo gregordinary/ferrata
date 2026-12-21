@@ -370,6 +370,12 @@
 //! `install-if/a-dependency-reached-through-a-condition-that-never-holds-does-not-answer-a-name-another-condition-names`);
 //! a choice it reaches otherwise as well steers as any other
 //! (`install-if/a-dependency-required-outside-the-condition-answers-a-name-it-names`).
+//! From such a package it goes on to the names it needs, but not to one
+//! its own condition names
+//! (`install-if/a-dependency-a-condition-names-leads-the-walk-through-the-choices-nowhere`),
+//! and a choice it reaches only through packages whose condition names a
+//! name the choice holds steers no name at all
+//! (`install-if/a-choice-reached-only-through-conditions-it-completes-answers-no-name`).
 //! A later choice overrides an earlier one it cannot stand beside: one it
 //! forbids (`conflicts/a-conflict-of-a-later-name-steers-an-earlier-choice`),
 //! or one every candidate of a dependency of it clashes with
@@ -773,8 +779,7 @@
 //!   from Alpine and postmarketOS releases: the provider of
 //!   `dbus:org.freedesktop.Secrets` apk installs, alone or beside another
 //!   (`reduced/plasma-mobile-meta-takes-kwallet-alone`,
-//!   `reduced/akonadi-calendar-takes-gnome-keyring-beside-kwallet`,
-//!   `reduced/plasma-mobile-meta-over-postmarketos-takes-kwallet-alone`);
+//!   `reduced/akonadi-calendar-takes-gnome-keyring-beside-kwallet`);
 //!   and a carried name taken where a provider would answer a later
 //!   requirement too (`reduced/postmarketos-base-ui-gnome-is-refused-over-polkit`).
 

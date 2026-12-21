@@ -1,0 +1,50 @@
+[statement]
+A choice the walk through the choices reaches only through packages whose
+condition names a name it holds steers no name: as
+`a-dependency-a-condition-names-leads-the-walk-through-the-choices-nowhere`,
+with `o` needing `m`, which needs `l4`. The walk reaches the name `l4`
+only through `o`, whose condition names `l4`, so the choice of `l4` does
+not answer `L`, which takes `l5`.
+
+[repository]
+P:top
+V:1
+D:n u
+
+P:n
+V:1
+
+P:t
+V:1
+i:n l4
+
+P:l4
+V:1
+p:L
+
+P:l5
+V:1
+k:500
+p:L
+
+P:o
+V:1
+i:l4
+D:m
+
+P:m
+V:1
+D:l4
+
+P:u
+V:1
+D:L
+
+[request]
+top
+
+[answer apk-tools 3.0.13-r0]
+install n 1
+install l5 1
+install u 1
+install top 1
