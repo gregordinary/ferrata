@@ -37,15 +37,18 @@ fn every_index_reads_and_writes_back() {
         for item in index::read(Dialect::V3_0, &text) {
             let located = item.unwrap_or_else(|error| panic!("{}: {error}", path.display()));
             let span = located.span();
+            // Nothing but blank lines, those of fewer than two bytes.
             assert!(
-                text[covered..span.start].iter().all(|&byte| byte == b'\n'),
+                text[covered..span.start]
+                    .split(|&byte| byte == b'\n')
+                    .all(|line| line.len() < 2),
                 "{}: text between records at line {}",
                 path.display(),
                 located.line(),
             );
             let read: Vec<u8> = text[span.clone()]
                 .split(|&byte| byte == b'\n')
-                .filter(|line| !line.is_empty())
+                .filter(|line| line.len() >= 2)
                 .flat_map(|line| line.iter().copied().chain(*b"\n"))
                 .collect();
             assert_eq!(

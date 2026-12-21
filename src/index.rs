@@ -23,6 +23,10 @@
 //!
 //! - A line is split at nothing but its line feed. A carriage return before
 //!   it is part of the value.
+//! - A line of fewer than two bytes is a blank line, whatever its byte. A
+//!   carriage return alone, the blank line of text whose lines end in a
+//!   carriage return and a line feed, separates records as an empty line
+//!   does, and so does a space or a letter alone.
 //! - A line whose letter is a byte apk does not know as one, a byte that is
 //!   not ASCII included, is a field all the same (a [`Flaw`]). A line whose
 //!   second byte is not a colon is not a field: a letter that is not ASCII
@@ -225,12 +229,20 @@ impl<'a> Records<'a> {
         Some(line)
     }
 
+    /// Whether the next line is a blank one, judged by its first two bytes
+    /// alone, so that a long line is not searched for its end twice.
+    fn next_is_blank(&self) -> bool {
+        let head = self.rest.get(..2).unwrap_or(self.rest);
+        let line = head.split(|&byte| byte == b'\n').next().unwrap_or_default();
+        !self.rest.is_empty() && is_blank(line)
+    }
+
     /// Reads records until one that is not passed over for its name, an
     /// error, or the end of the text.
     fn read_record(&mut self) -> Option<Result<Located, ReadError>> {
         loop {
             // Blank lines before a record separate it from the one before.
-            while self.rest.starts_with(b"\n") {
+            while self.next_is_blank() {
                 self.take_line();
             }
             if self.rest.is_empty() {
@@ -242,7 +254,7 @@ impl<'a> Records<'a> {
             let mut end = start;
             let mut last_line = first_line;
             while let Some(line) = self.take_line() {
-                if line.is_empty() {
+                if is_blank(line) {
                     // A blank line ends a record only once it has a name.
                     if builder.name.is_some() {
                         break;
@@ -301,6 +313,13 @@ impl<'a> Records<'a> {
             };
         }
     }
+}
+
+/// Whether apk reads `line`, without its line feed, as a blank line: one of
+/// fewer than two bytes, whatever they are (`a-line-of-one-byte-ends-a-record`
+/// in the catalog).
+fn is_blank(line: &[u8]) -> bool {
+    line.len() < 2
 }
 
 /// Whether apk loads an index's record named `name`: whether the bytes
@@ -442,9 +461,9 @@ impl core::error::Error for ReadError {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ReadErrorKind {
-    /// A line that is not a single byte, a colon, and a value; or a field
-    /// given to [`Record::from_fields`] whose letter or value holds a line
-    /// feed, which would end its line.
+    /// A line of two bytes or more that is not a single byte, a colon, and
+    /// a value; or a field given to [`Record::from_fields`] whose letter or
+    /// value holds a line feed, which would end its line.
     NotAField,
     /// A record without `V:`.
     NoVersion,

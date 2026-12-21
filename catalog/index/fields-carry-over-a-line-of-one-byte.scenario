@@ -1,0 +1,18 @@
+[statement]
+A line of one byte before a record's `P:` is a blank line too: the fields
+before it carry into the record after it, as they carry over an empty line
+(`fields-without-a-name-carry-into-the-next-record`). Here `after` holds
+the identity and the version stated before the line, and provides `bad`.
+
+[repository verbatim]
+C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=
+V:1.0-r0
+p:bad=1
+x
+P:after
+
+[request]
+bad
+
+[answer apk-tools 3.0.13-r0]
+install after 1.0-r0

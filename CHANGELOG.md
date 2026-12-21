@@ -84,6 +84,14 @@ and in what way.
   some places and not others, which the `index` module's documentation
   sets out. No answer over Alpine measured changes: the longest line in
   the indexes of Alpine v3.23, v3.24, v3.25 and edge holds 81,752 bytes.
+- A line of fewer than two bytes, whatever its byte, is a blank line, in
+  an index and in an installed database, as apk-tools reads one: it
+  separates records, ending a record that has a name, and the fields
+  before a record's `P:` carry over it. It was an error, a line that is
+  not a field. A carriage return alone is such a line, the blank line of
+  an index whose lines end in a carriage return and a line feed. No answer
+  over Alpine measured changes: no index of Alpine v3.23, v3.24, v3.25 or
+  edge holds a line of one byte.
 - A name the request or the world names takes its preliminary choice only
   where apk would choose it, so one provided only at no version without a
   priority is refused, as apk refuses it, though its one provider is the

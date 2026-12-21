@@ -1,0 +1,20 @@
+[statement]
+As `a-line-of-one-byte-ends-a-record`, with the byte a carriage return:
+where an index's lines end in a carriage return and a line feed, the line
+between two records holds a carriage return alone, and separates them as
+an empty line does. It is no line that is not a field.
+
+[repository verbatim]
+C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=
+P:one
+V:1.0-r0
+
+C:Q1BBBBBBBBBBBBBBBBBBBBBBBBBBB=
+P:two
+V:1.0-r0
+
+[request]
+two
+
+[answer apk-tools 3.0.13-r0]
+install two 1.0-r0

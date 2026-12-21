@@ -799,6 +799,53 @@ fn the_count_holds_the_records_passed_over_before_an_error() {
     assert_eq!(database.malformed(), 0);
 }
 
+// apk.static 3.0.11 and 3.0.13 read a line of one byte, whatever the byte,
+// as a blank line, in an index and in an installed database: it ends a
+// record, the fields before a record's `P:` carry over it, and it is passed
+// over before the first record and after the last. A line of two bytes that
+// is not a field is an error.
+
+#[test]
+fn a_line_of_one_byte_is_a_blank_line() {
+    for byte in ["x", "\r", "\0", ":", " ", "P", "\u{7f}"] {
+        // It ends the record before it: the dependency after it is a part
+        // without `P:` of its own, dropped at the end of the text.
+        let text = format!("{A}\nP:app\nV:1\n{byte}\nD:missing\n");
+        let ended = record(&text);
+        assert!(ended.depends().is_empty(), "{byte:?}");
+        assert_eq!(installed(text.as_bytes()), [ended], "{byte:?}");
+        // It separates records, before the first and after the last too.
+        let text = format!("{byte}\n{A}\nP:one\nV:1\n{byte}\n{B}\nP:two\nV:1\n{byte}\n");
+        let located: Vec<Located> = read(Dialect::V3_0, &text).map(Result::unwrap).collect();
+        let names: Vec<String> = located
+            .iter()
+            .map(|item| item.record().name().to_string())
+            .collect();
+        assert_eq!(names, ["one", "two"], "{byte:?}");
+        assert_eq!(located[1].line(), 6, "{byte:?}");
+        assert_eq!(installed(text.as_bytes()).len(), 2, "{byte:?}");
+        // The fields before a record's `P:` carry over it; the span covers
+        // it, and the record writes back without it.
+        let text = format!("{A}\nV:1\n{byte}\nP:after\n");
+        let located: Vec<Located> = read(Dialect::V3_0, &text).map(Result::unwrap).collect();
+        let after = located[0].record();
+        assert_eq!(after.name(), "after", "{byte:?}");
+        assert_eq!(after.version().to_string(), "1", "{byte:?}");
+        assert_eq!(located[0].span(), 0..text.len(), "{byte:?}");
+        assert_eq!(
+            after.to_string(),
+            text.replace(&format!("\n{byte}\n"), "\n"),
+            "{byte:?}"
+        );
+    }
+    // Before the record has a version, it ends the record all the same.
+    let (read, error) = until_error(&format!("{A}\nP:app\nx\nV:1\n"));
+    assert!(read.is_empty());
+    assert_eq!((error.kind(), error.line()), (ReadErrorKind::NoVersion, 2));
+    let (_, error) = until_error(&format!("{A}\nP:app\nxy\nV:1\n"));
+    assert_eq!((error.kind(), error.line()), (ReadErrorKind::NotAField, 3));
+}
+
 // apk.static 3.0.11 and 3.0.13 refuse an index or an installed database
 // holding a line of 131,072 bytes or more, not counting its line feed,
 // wherever it was measured: before, within and after records, in a record

@@ -1,11 +1,12 @@
 //! The record reader over arbitrary bytes: reading never panics, an index
 //! record writes back as the bytes it was read from (without its blank
-//! lines, and with a line feed added where the text ended without one),
-//! spans run in order without overlapping, with nothing but blank lines
-//! between them where no record was passed over for its name, an installed
-//! database passes over none, nothing is read after an error,
-//! a record made of a record's fields is that record, and each entry it
-//! depends on or is installed for, written as bytes, reads back as itself.
+//! lines, those of fewer than two bytes, and with a line feed added where
+//! the text ended without one), spans run in order without overlapping,
+//! with nothing but blank lines between them where no record was passed
+//! over for its name, an installed database passes over none, nothing is
+//! read after an error, a record made of a record's fields is that record,
+//! and each entry it depends on or is installed for, written as bytes,
+//! reads back as itself.
 //!
 //! The bytes are read both as an index and as an installed database. Where
 //! every line is a field, they are also made into a record field by field,
@@ -70,11 +71,16 @@ fuzz_target!(|text: &[u8]| {
                 Ok(located) => {
                     let span = located.span();
                     assert!(end <= span.start && span.start < span.end);
-                    assert!(passed_over || text[end..span.start].iter().all(|&byte| byte == b'\n'));
+                    assert!(
+                        passed_over
+                            || text[end..span.start]
+                                .split(|&byte| byte == b'\n')
+                                .all(|line| line.len() < 2)
+                    );
                     if !installed {
                         let mut read: Vec<u8> = text[span.clone()]
                             .split(|&byte| byte == b'\n')
-                            .filter(|line| !line.is_empty())
+                            .filter(|line| line.len() >= 2)
                             .flat_map(|line| line.iter().copied().chain(*b"\n"))
                             .collect();
                         if read.is_empty() {

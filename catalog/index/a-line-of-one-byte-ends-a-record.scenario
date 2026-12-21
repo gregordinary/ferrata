@@ -1,0 +1,18 @@
+[statement]
+A line of one byte, whatever the byte, is a blank line: it ends the
+record before it, as an empty line does. `D:missing` after it is no field
+of `app`'s but a part without `P:` of its own, dropped at the end of the
+text (`fields-without-a-name-at-the-end-are-dropped`), so `app` installs.
+
+[repository verbatim]
+C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=
+P:app
+V:1.0-r0
+x
+D:missing
+
+[request]
+app
+
+[answer apk-tools 3.0.13-r0]
+install app 1.0-r0
