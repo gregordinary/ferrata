@@ -318,6 +318,12 @@ those to apk's answer or away from it.
   takes time growing as the cube of the records, or faster, over indexes
   whose `install_if` conditions name many names or wait on names many
   packages provide. Every order is the same as before.
+- A resolution no longer takes memory growing as the cube of the records
+  over indexes whose packages provide and depend on many of the same
+  names. The walks that order the preliminary choices and number the
+  decisions keep their place among each name's candidates' dependencies
+  rather than listing them: one index of 800 records and 1,280,800 entries
+  took 12.2 GB, and takes 0.3 GB. Every answer is the same as before.
 
 ## [0.1.0] - 2026-11-13
 

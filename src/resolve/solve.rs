@@ -359,13 +359,32 @@ enum Mode {
     Choices,
 }
 
-/// One frame of a walk: the edges still to follow from one name.
-type Frame<'r> = (Vec<Edge<'r>>, usize);
+/// One frame of a walk: the edges still to follow from one name, from one
+/// package's turn, or to the turns of the packages whose condition names a
+/// candidate's own name. A name's edges are all its candidates'
+/// dependencies, so the frame holds the packages and turns it goes through
+/// and its place among their edges, and a walk as deep as the names keeps
+/// memory linear in the records' entries.
+#[derive(Debug, Default)]
+struct Frame {
+    /// The packages whose edges ([`Solve::package_edge`]) come first, in
+    /// the order the walk takes them.
+    packages: Vec<PackageId>,
+    /// Then the turns of the packages whose condition names the frame's
+    /// name.
+    turns: Vec<PackageId>,
+    /// The place in `packages` of the package whose edges come next.
+    package: usize,
+    /// The place of that package's next edge.
+    edge: usize,
+    /// The place in `turns` of the next turn.
+    turn: usize,
+}
 
-/// How far [`Solve::is_stranded`] has looked among the providers of the
-/// name a dependency names. A package once ruled out stays so, and a
-/// provider the dependency does not admit never comes to be admitted, so
-/// the providers looked past never need looking at again.
+/// How far [`Solve::standing`] has looked among the providers of the name
+/// a dependency names. A package once ruled out stays so, and a provider
+/// the dependency does not admit never comes to be admitted, so the
+/// providers looked past never need looking at again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stranding {
     /// Not looked at yet.
@@ -1015,27 +1034,16 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     /// candidate, whatever the condition
     /// (`install-if/a-name-a-condition-names-is-numbered-where-the-walk-reaches-its-package`).
     fn walk(&mut self, root: NameId, entry: &'r Dependency) {
-        if self.state(root).number.is_some() {
-            return;
-        }
-        let number = self.assign_number();
-        self.state_mut(root).number = Some(number);
-        self.follow(root);
-        let mut stack: Vec<Frame<'r>> =
-            vec![(self.name_edges(root, Some(entry), Mode::Decisions), 0)];
-        while let Some((edges, at)) = stack.last_mut() {
-            let Some(&edge) = edges.get(*at) else {
-                stack.pop();
-                continue;
-            };
-            *at = at.saturating_add(1);
+        let mut stack: Vec<Frame> = Vec::new();
+        let mut next = Some(Edge::Name(root, Some(entry)));
+        while let Some(edge) = next {
             match edge {
-                Edge::Name(next, via) => {
-                    if self.state(next).number.is_none() {
+                Edge::Name(name, via) => {
+                    if self.state(name).number.is_none() {
                         let number = self.assign_number();
-                        self.state_mut(next).number = Some(number);
-                        self.follow(next);
-                        stack.push((self.name_edges(next, via, Mode::Decisions), 0));
+                        self.state_mut(name).number = Some(number);
+                        self.follow(name);
+                        stack.push(self.name_frame(name, via, Mode::Decisions));
                     }
                 }
                 Edge::Own(own) => {
@@ -1046,7 +1054,10 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
                         self.state_mut(own).number = Some(number);
                     }
                     if self.follow(own) {
-                        stack.push((self.trigger_edges(own, Mode::Decisions), 0));
+                        stack.push(Frame {
+                            turns: self.trigger_turns(own, Mode::Decisions),
+                            ..Frame::default()
+                        });
                     }
                 }
                 Edge::Turn(package) => {
@@ -1055,12 +1066,14 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
                         self.set_turn(package, Turn::Queued(number));
                         self.pending
                             .insert((Class::Provided, number, Item::Turn(package)));
-                        let mut edges = Vec::new();
-                        self.package_edges(package, &mut edges, Mode::Decisions);
-                        stack.push((edges, 0));
+                        stack.push(Frame {
+                            packages: vec![package],
+                            ..Frame::default()
+                        });
                     }
                 }
             }
+            next = self.next_on(&mut stack, Mode::Decisions);
         }
     }
 
@@ -1092,51 +1105,71 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             .entries()
             .filter(asked)
             .chain(world.entries().filter(|entry| !asked(entry)));
-        let mut stack: Vec<Frame<'r>> = entries
-            .filter(|entry| !entry.is_conflict())
-            .filter_map(|entry| {
-                let root = universe.id(entry.name())?;
-                Some((vec![Edge::Name(root, Some(entry))], 0))
-            })
-            .collect();
-        // The first entry is walked first.
-        stack.reverse();
-        while let Some((edges, at)) = stack.last_mut() {
-            let Some(&edge) = edges.get(*at) else {
-                stack.pop();
+        let mut stack: Vec<Frame> = Vec::new();
+        for entry in entries.filter(|entry| !entry.is_conflict()) {
+            let Some(root) = universe.id(entry.name()) else {
                 continue;
             };
-            *at = at.saturating_add(1);
-            match edge {
-                Edge::Name(next, via) => {
-                    if mark(&mut named, next.index()) {
-                        mark(&mut followed, next.index());
-                        order.push(Choice::Name(next));
-                        stack.push((self.name_edges(next, via, Mode::Choices), 0));
+            let mut next = Some(Edge::Name(root, Some(entry)));
+            while let Some(edge) = next {
+                match edge {
+                    Edge::Name(name, via) => {
+                        if mark(&mut named, name.index()) {
+                            mark(&mut followed, name.index());
+                            order.push(Choice::Name(name));
+                            stack.push(self.name_frame(name, via, Mode::Choices));
+                        }
+                    }
+                    Edge::Own(own) => {
+                        if mark(&mut followed, own.index()) {
+                            stack.push(Frame {
+                                turns: self.trigger_turns(own, Mode::Choices),
+                                ..Frame::default()
+                            });
+                        }
+                    }
+                    Edge::Turn(package) => {
+                        if mark(&mut turned, package.index()) {
+                            order.push(Choice::Turn(package));
+                            stack.push(Frame {
+                                packages: vec![package],
+                                ..Frame::default()
+                            });
+                        }
                     }
                 }
-                Edge::Own(own) => {
-                    if mark(&mut followed, own.index()) {
-                        stack.push((self.trigger_edges(own, Mode::Choices), 0));
-                    }
-                }
-                Edge::Turn(package) => {
-                    if mark(&mut turned, package.index()) {
-                        order.push(Choice::Turn(package));
-                        let mut edges = Vec::new();
-                        self.package_edges(package, &mut edges, Mode::Choices);
-                        stack.push((edges, 0));
-                    }
-                }
+                next = self.next_on(&mut stack, Mode::Choices);
             }
         }
         order
     }
 
-    /// The edges the walk follows from `name`, reached through `via`: from
-    /// each candidate `via` admits, in the order the walk takes them, then
-    /// to the packages whose condition names `name`.
-    fn name_edges(&self, name: NameId, via: Option<&'r Dependency>, mode: Mode) -> Vec<Edge<'r>> {
+    /// The next edge of the walk whose frames are `stack`: the top frame's,
+    /// each frame with none left taken off first.
+    fn next_on(&self, stack: &mut Vec<Frame>, mode: Mode) -> Option<Edge<'r>> {
+        loop {
+            let frame = stack.last_mut()?;
+            while let Some(&package) = frame.packages.get(frame.package) {
+                let at = frame.edge;
+                frame.edge = at.saturating_add(1);
+                if let Some(edge) = self.package_edge(package, at, mode) {
+                    return Some(edge);
+                }
+                frame.package = frame.package.saturating_add(1);
+                frame.edge = 0;
+            }
+            if let Some(&turn) = frame.turns.get(frame.turn) {
+                frame.turn = frame.turn.saturating_add(1);
+                return Some(Edge::Turn(turn));
+            }
+            stack.pop();
+        }
+    }
+
+    /// The frame of the walk from `name`, reached through `via`: the edges
+    /// from each candidate `via` admits, in the order the walk takes them,
+    /// then to the packages whose condition names `name`.
+    fn name_frame(&self, name: NameId, via: Option<&'r Dependency>, mode: Mode) -> Frame {
         let mut providers: Vec<_> = self.universe.admitted(name, via).collect();
         providers.sort_by_key(|&(package, version)| {
             (
@@ -1145,12 +1178,11 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
                 package,
             )
         });
-        let mut edges = Vec::new();
-        for &(package, _) in &providers {
-            self.package_edges(package, &mut edges, mode);
+        Frame {
+            packages: providers.into_iter().map(|(package, _)| package).collect(),
+            turns: self.trigger_turns(name, mode),
+            ..Frame::default()
         }
-        edges.extend(self.trigger_edges(name, mode));
-        edges
     }
 
     /// The turns of the packages whose condition names `name`: for the
@@ -1167,7 +1199,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     /// `install-if/a-version-providing-a-name-the-table-holds-first-is-walked-first`),
     /// and those at one place in the order added
     /// (`install-if/versions-of-a-package-whose-condition-names-a-name-are-walked-in-the-order-listed`).
-    fn trigger_edges(&self, name: NameId, mode: Mode) -> Vec<Edge<'r>> {
+    fn trigger_turns(&self, name: NameId, mode: Mode) -> Vec<PackageId> {
         let universe = self.universe;
         let triggers = universe.name(name).triggers.iter().copied();
         let mut triggers: Vec<PackageId> = match mode {
@@ -1187,31 +1219,27 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
                 (first, trigger)
             });
         }
-        triggers.into_iter().map(Edge::Turn).collect()
+        triggers
     }
 
-    /// The edges the walk follows from `package`: its dependencies; for
-    /// the preliminary choices, the names its condition states too; and
-    /// the packages whose condition names its own name
+    /// The edge at `at` among those the walk follows from `package`, if
+    /// there is one: its dependencies; for the preliminary choices, the
+    /// names its condition states too; and the packages whose condition
+    /// names its own name
     /// (`install-if/a-condition-naming-a-candidate-has-its-turn-there`).
-    fn package_edges(&self, package: PackageId, edges: &mut Vec<Edge<'r>>, mode: Mode) {
-        let universe = self.universe;
-        let candidate = universe.package(package);
-        edges.extend(
-            candidate
-                .depends
-                .iter()
-                .map(|&(needed, entry)| Edge::Name(needed, Some(entry as &'r Dependency))),
-        );
-        if mode == Mode::Choices {
-            edges.extend(
-                candidate
-                    .condition
-                    .iter()
-                    .map(|&(named, _)| Edge::Name(named, None)),
-            );
+    fn package_edge(&self, package: PackageId, at: usize, mode: Mode) -> Option<Edge<'r>> {
+        let candidate = self.universe.package(package);
+        if let Some(&(needed, entry)) = candidate.depends.get(at) {
+            return Some(Edge::Name(needed, Some(entry)));
         }
-        edges.push(Edge::Own(candidate.name));
+        let mut at = at.saturating_sub(candidate.depends.len());
+        if mode == Mode::Choices {
+            if let Some(&(named, _)) = candidate.condition.get(at) {
+                return Some(Edge::Name(named, None));
+            }
+            at = at.saturating_sub(candidate.condition.len());
+        }
+        (at == 0).then_some(Edge::Own(candidate.name))
     }
 
     fn assign_number(&mut self) -> usize {
