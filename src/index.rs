@@ -94,6 +94,14 @@
 //! up to a few bytes shorter may be one too, depending on where it falls:
 //! apk refuses most lines of 131,071 bytes, and reads some. The reader reads
 //! every line shorter than 131,072 bytes.
+//!
+//! apk also judges an installed database's file lines, which
+//! [`read_installed`] passes over without judging them. apk refuses a
+//! database where a file line stands out of the order apk writes them in,
+//! as an `F:` line before its record's `P:` does, an `R:` or `M:` line before
+//! any `F:` line, or an `a:` or `Z:` line before any `R:` line; and where an
+//! `M:`, `a:` or `Z:` value does not read. The reader reads such a database,
+//! where apk opens none.
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
