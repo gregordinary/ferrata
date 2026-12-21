@@ -1,0 +1,29 @@
+[statement]
+As
+`a-package-whose-condition-holds-waits-for-the-decision-of-a-name-it-is-a-candidate-for`,
+with the condition of `b` 2 naming `a` and `c`, both requested with one
+candidate: apk takes `b` 3.
+
+[repository]
+P:b
+V:3
+
+P:b
+V:2
+i:a c
+
+P:a
+V:3
+
+P:c
+V:1
+
+[request]
+b
+a
+c
+
+[answer apk-tools 3.0.10-r1]
+install a 3
+install b 3
+install c 1

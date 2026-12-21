@@ -1,0 +1,26 @@
+[statement]
+Observed; the rule is not yet known. `v` and `a` are requested; `a` 3
+completes the condition of `b` 2, which provides `v` at version 1, and
+`q` 1 provides `v` at version 2. apk takes `q` 1 for `v`, and does not
+install `b` 2.
+
+[repository]
+P:b
+V:2
+i:a
+p:v=1
+
+P:q
+V:1
+p:v=2
+
+P:a
+V:3
+
+[request]
+v
+a
+
+[answer apk-tools 3.0.10-r1]
+install a 3
+install q 1

@@ -442,6 +442,9 @@ struct Solve<'u, 'a: 'r, 'r> {
     /// The preliminary choice for each name that has one, which its
     /// decision takes while it is still a candidate.
     preferred: BTreeMap<NameId, PackageId>,
+    /// The preliminary choice for each name the request reaches through
+    /// the choices, steering or not.
+    prechosen: BTreeMap<NameId, PackageId>,
     /// The packages the preliminary choices chose for their turn: the only
     /// ones the decision walk gives a turn.
     chosen_turns: BTreeSet<PackageId>,
@@ -490,6 +493,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             sole_shared: BTreeSet::new(),
             numbered: 0,
             preferred: BTreeMap::new(),
+            prechosen: BTreeMap::new(),
             chosen_turns: BTreeSet::new(),
             reached: vec![false; universe.name_count()],
             followed: vec![false; universe.name_count()],
@@ -697,6 +701,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
         let preliminary =
             super::lookahead::preliminary(self.universe, &steps, &open, world, request);
         self.preferred = preliminary.steering;
+        self.prechosen = preliminary.chosen;
         self.chosen_turns = preliminary.turns;
         for entry in world.entries().filter(|entry| !entry.is_conflict()) {
             if let Some(name) = self.universe.id(entry.name()) {
@@ -805,11 +810,32 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
                 continue;
             }
             match self.condition(package, false) {
+                Condition::Holds if self.waits_for_its_name(package) => self.wait(package, None),
                 Condition::Holds => self.install_triggered(package)?,
                 Condition::Fails => {}
                 Condition::Undecided => self.wait(package, None),
             }
         }
+    }
+
+    /// Whether `package`, whose condition holds, waits for the decision of
+    /// its own name, which a requirement made pending: where the name has
+    /// another candidate apk would choose, and the request or the world
+    /// names the name, whose choice stands against a turn, or the
+    /// preliminary choice for it is another package
+    /// (`install-if/a-package-whose-condition-holds-waits-for-the-decision-of-a-name-it-is-a-candidate-for`,
+    /// `install-if/a-package-whose-condition-holds-waits-for-the-decision-of-its-name-the-package-completing-it-requires`,
+    /// `install-if/a-package-whose-condition-holds-is-installed-where-the-choices-chose-it-for-its-name`,
+    /// `install-if/a-package-whose-condition-holds-is-installed-where-no-other-candidate-apk-would-choose-is-left`).
+    fn waits_for_its_name(&self, package: PackageId) -> bool {
+        let name = self.universe.package(package).name;
+        let state = self.state(name);
+        state.pending
+            && (state.asked || self.prechosen.get(&name) != Some(&package))
+            && self
+                .candidates(name)
+                .into_iter()
+                .any(|candidate| candidate.0 != package && self.universe.choosable(candidate))
     }
 
     /// Numbers `root`, and every name and turn a depth-first walk from it

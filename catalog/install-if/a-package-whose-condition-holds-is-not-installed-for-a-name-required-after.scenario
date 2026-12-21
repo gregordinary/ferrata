@@ -1,0 +1,31 @@
+[statement]
+Observed; the rule is not yet known. `a` and `z` are requested, each
+with one candidate, and `z` needs `b`; `a` 3 completes the condition of
+`b` 2, and `b` 3 is offered too. apk takes `b` 3, though `b` is required
+only once `z` is installed. Contrast
+`a-package-whose-condition-holds-waits-for-the-decision-of-a-name-it-is-a-candidate-for`,
+where `b` is requested.
+
+[repository]
+P:b
+V:3
+
+P:b
+V:2
+i:a
+
+P:a
+V:3
+
+P:z
+V:1
+D:b
+
+[request]
+a
+z
+
+[answer apk-tools 3.0.10-r1]
+install a 3
+install b 3
+install z 1

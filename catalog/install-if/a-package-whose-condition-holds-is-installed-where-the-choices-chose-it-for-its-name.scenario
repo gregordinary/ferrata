@@ -1,0 +1,41 @@
+[statement]
+A package whose condition holds is installed at once, though a
+requirement on its own name is pending and another candidate is offered,
+where the preliminary choices chose it for its name: `f` and `v` are
+requested, `f` 3 needs `d` and `b`, and `b` 1, whose condition is `f`,
+needs `so:x`, which nothing provides; `b` 3 and `d` 3 each provide `v`
+at version 2. apk installs `b` 1 for its condition, and refuses `so:x`.
+Contrast `a-package-whose-condition-holds-waits-for-the-decision-of-its-name-the-package-completing-it-requires`.
+
+[repository]
+P:f
+V:3
+D:d b
+
+[repository]
+P:d
+V:3
+p:v=2
+
+P:d
+V:1
+
+P:b
+V:3
+p:v=2
+
+C:Q1xCqOGE890trsw0tim7/W2Yt+uy0=
+P:b
+V:1
+D:so:x
+i:f
+
+[request]
+f
+v
+
+[answer apk-tools 3.0.10-r1]
+| ERROR: unable to select packages:
+|   so:x (no such package):
+|     required by: b-1[so:x]
+refused

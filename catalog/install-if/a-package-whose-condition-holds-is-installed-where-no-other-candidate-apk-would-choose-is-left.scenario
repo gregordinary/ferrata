@@ -1,0 +1,33 @@
+[statement]
+A package whose condition holds is installed at once, though `d`, its
+own name, is requested, where no other candidate for `d` is one apk would
+choose: `f` and `d` are requested, `f` 1 needs `a`, `a` 2 provides `d` at
+no version without a priority and needs `v`, which nothing provides, and
+`d` 2's condition is `f`. apk installs `d` 2 for its condition, which
+keeps `a` 2 out, then `a` 1.
+
+[repository]
+P:f
+V:1
+D:a
+
+P:a
+V:2
+D:v
+p:d
+
+P:d
+V:2
+i:f
+
+P:a
+V:1
+
+[request]
+f
+d
+
+[answer apk-tools 3.0.10-r1]
+install d 2
+install a 1
+install f 1

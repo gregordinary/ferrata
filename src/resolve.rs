@@ -264,10 +264,21 @@
 //! - **`install_if`.** A package is installed as soon as its condition holds:
 //!   every package the condition names installed, at a version the entry
 //!   admits, and none it names with `!`
-//!   (`install-if/installed-as-soon-as-its-condition-holds`). A condition
-//!   whose `!` entry names a name the package itself holds, its own or one
-//!   it provides at a version, never holds, whatever version the entry
-//!   admits (`install-if/a-condition-forbidding-the-package-s-own-name-never-holds`,
+//!   (`install-if/installed-as-soon-as-its-condition-holds`), unless a
+//!   requirement on its own name is pending, another candidate for it is
+//!   one apk would choose, and the request or the world names it or the
+//!   preliminary choice for it is another package: it then waits for that
+//!   name's decision, and is installed only where nothing else is chosen
+//!   for it
+//!   (`install-if/a-package-whose-condition-holds-waits-for-the-decision-of-a-name-it-is-a-candidate-for`,
+//!   `install-if/a-package-whose-condition-holds-waits-for-the-decision-of-its-name-the-package-completing-it-requires`,
+//!   `install-if/a-package-whose-condition-two-requested-packages-complete-waits-for-the-decision-of-its-name`,
+//!   `install-if/a-package-whose-condition-holds-is-installed-where-the-choices-chose-it-for-its-name`,
+//!   `install-if/a-package-whose-condition-holds-is-installed-where-no-other-candidate-apk-would-choose-is-left`).
+//!   A condition whose `!` entry names a name the package itself holds,
+//!   its own or one it provides at a version, never holds, whatever
+//!   version the entry admits
+//!   (`install-if/a-condition-forbidding-the-package-s-own-name-never-holds`,
 //!   `install-if/a-condition-forbidding-a-name-the-package-provides-at-a-version-never-holds`).
 //!   A condition of `!` entries alone holds only once a package of a name
 //!   it names is installed, at a version its entry does not forbid
@@ -650,14 +661,18 @@
 //!   another package's decision
 //!   (`install-if/a-condition-the-walk-reaches-waits-for-its-turn`). A
 //!   package installed for its condition does not answer a name at no
-//!   version required before it was installed
+//!   version required before it was installed, where packages only provide
+//!   the name and none with a priority
 //!   (`install-if/a-package-installed-for-its-condition-does-not-answer-a-name-required-before`).
-//!   Nor does a package chosen for another name, where the name's
+//!   Nor does a package chosen for another name answer a name it provides
+//!   at no version, required before it was installed, where the name's
 //!   preliminary choice is another package
 //!   (`decision-order/a-name-a-package-installed-provides-at-no-version-is-still-decided-for-its-choice`).
-//!   A package whose condition holds waits for the decision of a name it is
-//!   a candidate for
-//!   (`install-if/a-package-whose-condition-holds-waits-for-the-decision-of-a-name-it-is-a-candidate-for`).
+//!   A package whose condition holds waits for the decision of a name it
+//!   carries that is required only after the condition came to hold
+//!   (`install-if/a-package-whose-condition-holds-is-not-installed-for-a-name-required-after`),
+//!   and of a name it provides at a version
+//!   (`install-if/a-package-whose-condition-holds-waits-for-the-decision-of-a-name-it-provides`).
 //! - **Choices steered by names decided later.** apk follows these, and
 //!   ferrata does not:
 //!   - a requested name some package carries is decided before a name a

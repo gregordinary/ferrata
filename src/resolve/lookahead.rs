@@ -141,6 +141,9 @@ pub(super) enum Step {
 pub(super) struct Preliminary {
     /// The choice for each name that steers its decision.
     pub(super) steering: BTreeMap<NameId, PackageId>,
+    /// The choice for each name the request reaches through the choices,
+    /// steering or not.
+    pub(super) chosen: BTreeMap<NameId, PackageId>,
     /// The packages chosen for their turn: those whose condition the
     /// choices complete.
     pub(super) turns: BTreeSet<PackageId>,
@@ -196,8 +199,11 @@ pub(super) fn preliminary(
             for (step, package) in choices.by_step {
                 match step {
                     Step::Name(name) => {
-                        if steering.contains(&name) && reached.contains(&step) {
-                            preliminary.steering.insert(name, package);
+                        if reached.contains(&step) {
+                            if steering.contains(&name) {
+                                preliminary.steering.insert(name, package);
+                            }
+                            preliminary.chosen.insert(name, package);
                         }
                     }
                     Step::Turn(_) => {
