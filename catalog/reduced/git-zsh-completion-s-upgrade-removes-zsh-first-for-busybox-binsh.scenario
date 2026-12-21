@@ -1,0 +1,64 @@
+[statement]
+Reduced from a layered request over Alpine v3.24 (`main` and
+`community`, 2026-11-11): `git-zsh-completion`'s closure from v3.23
+installed and asked at a later version. Nothing installed is in the
+world. The installed `git-zsh-completion` needs `zsh`, which needs
+`/bin/sh`, which `busybox-binsh` provides at no version: apk removes
+`zsh` first, then what it needed, then upgrades `git-zsh-completion`
+(`installed/a-removal-a-pull-reaches-goes-before-a-replacement-that-needed-it`).
+
+[repository]
+C:Q1W4U9kzy0tv7WQzk2LkWHtyA1n6Y=
+P:git-zsh-completion
+V:5.9-r7
+A:x86_64
+
+[repository]
+
+[installed]
+C:Q1GI0tARCvpY6KPj5f1CSy2Zbfegk=
+P:busybox-binsh
+V:1.37.0-r30
+A:x86_64
+p:/bin/sh
+
+C:Q1AoptV2W7SVSFAa+zbm9d7VvZynw=
+P:libcap2
+V:2.78-r0
+A:x86_64
+p:so:libcap.so.2=2.78
+
+C:Q1V70dgSTslX7v6iMUvfRbDtEGjO4=
+P:ncurses-terminfo-base
+V:6.5_p20251123-r0
+A:x86_64
+
+C:Q1ZJ0wQcUrgGIPtQqY9ZedJeu+FSM=
+P:libncursesw
+V:6.5_p20251123-r0
+A:x86_64
+D:ncurses-terminfo-base=6.5_p20251123-r0
+p:so:libncursesw.so.6=6.5
+
+C:Q1MNixS3Mb0fVmq/AlbjSSi0W8hR0=
+P:zsh
+V:5.9-r6
+A:x86_64
+D:/bin/sh so:libcap.so.2 so:libncursesw.so.6
+
+C:Q1IQfdKHjqIG66SRARyVis9YgQhaI=
+P:git-zsh-completion
+V:5.9-r6
+A:x86_64
+D:zsh
+
+[request]
+git-zsh-completion>5.9-r6
+
+[answer apk-tools 3.0.10-r1]
+remove zsh 5.9-r6
+remove busybox-binsh 1.37.0-r30
+remove libcap2 2.78-r0
+remove libncursesw 6.5_p20251123-r0
+remove ncurses-terminfo-base 6.5_p20251123-r0
+upgrade git-zsh-completion 5.9-r6 5.9-r7

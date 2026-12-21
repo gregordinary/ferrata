@@ -1,0 +1,33 @@
+[statement]
+The packages only a removed package's condition names go after it in the
+order of the installed database, whatever order the condition states
+them in and the table of names puts them in: `x`'s condition names `a`,
+`c`, then `b`, and apk removes `x`, then `a`, `b`, `c`.
+
+[repository]
+P:n
+V:2
+
+[installed]
+P:a
+V:1
+
+P:b
+V:1
+
+P:c
+V:1
+
+P:x
+V:1
+i:a c b
+
+[request]
+n
+
+[answer apk-tools 3.0.10-r1]
+remove x 1
+remove a 1
+remove b 1
+remove c 1
+install n 2

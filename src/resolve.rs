@@ -444,10 +444,10 @@
 //!   needs taken last stated first, so in the order stated, each after what
 //!   needed it (`installed/freed-packages-are-removed-in-the-order-stated`,
 //!   `installed/freed-packages-are-removed-depth-first`,
-//!   `installed/a-package-two-removals-free-goes-after-the-first-one-s-other-needs`),
-//!   and a condition's in the reverse order. One needed through a name it
-//!   provides at a version goes at its place only where nothing waits on it
-//!   by then (`installed/a-package-freed-by-removals-goes-with-them-when-listed-after-them`),
+//!   `installed/a-package-two-removals-free-goes-after-the-first-one-s-other-needs`).
+//!   One needed through a name it provides at a version goes at its place
+//!   only where nothing waits on it by then
+//!   (`installed/a-package-freed-by-removals-goes-with-them-when-listed-after-them`),
 //!   and otherwise last, as do removals that wait on each other
 //!   (`installed/a-package-needed-through-a-name-it-provides-at-a-version-is-removed-last`,
 //!   `installed/removals-in-a-cycle-come-last`): in the order of the
@@ -694,6 +694,20 @@
 //!   It does not pass over a requested installed package's dependency for
 //!   its condition, and refuses
 //!   (`installed/a-requested-installed-package-s-dependency-is-not-passed-over-for-its-condition`).
+//! - **The order of removals, through conditions and pulls.** apk removes
+//!   the packages only a removed package's condition names after it in the
+//!   order of the installed database, where ferrata takes them in the
+//!   reverse of the order the condition states them in
+//!   (`installed/the-packages-a-removed-package-s-condition-names-go-in-the-database-s-order`).
+//!   It removes a package a condition names at its own place where the
+//!   package whose condition it is cannot go then, where ferrata waits for
+//!   that package
+//!   (`installed/a-package-a-condition-names-goes-though-the-package-whose-condition-it-is-cannot`).
+//!   And it removes a package a removal reaches through a name provided at
+//!   no version before a package replaced that needed it by name, where
+//!   ferrata waits for the replacement
+//!   (`installed/a-removal-a-pull-reaches-goes-before-a-replacement-that-needed-it`,
+//!   `reduced/git-zsh-completion-s-upgrade-removes-zsh-first-for-busybox-binsh`).
 //! - **Providers of a name at no version, in real repositories.** Reduced
 //!   from Alpine and postmarketOS releases: the provider of
 //!   `dbus:org.freedesktop.Secrets` apk installs, alone or beside another

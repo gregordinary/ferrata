@@ -1,0 +1,32 @@
+[statement]
+A removal reached through a name provided at no version goes, though a
+package replaced needed it by name: `bb` provides `sh`, which `zsh`
+needs, and `g` 1 needs `zsh`. apk removes `zsh` and `bb` before it
+upgrades `g`, as it does with `zsh` listed first. With `bb` providing
+`sh` at a version, or `zsh` needing `bb` by name, it upgrades `g` first.
+Observed; the rule is not yet known.
+
+[repository]
+P:g
+V:2
+
+[installed]
+P:bb
+V:1
+p:sh
+
+P:zsh
+V:1
+D:sh
+
+P:g
+V:1
+D:zsh
+
+[request]
+g>1
+
+[answer apk-tools 3.0.10-r1]
+remove zsh 1
+remove bb 1
+upgrade g 1 2
