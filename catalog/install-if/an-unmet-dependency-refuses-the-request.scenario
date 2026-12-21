@@ -1,6 +1,8 @@
 [statement]
 A package whose `install_if` holds and whose own dependency cannot be met
-is not passed over: apk refuses the request.
+is not passed over where nothing ties the fault to its name: apk refuses
+the request
+(`an-unmet-dependency-passes-over-a-package-depending-on-a-requested-name`).
 
 [repository]
 P:base

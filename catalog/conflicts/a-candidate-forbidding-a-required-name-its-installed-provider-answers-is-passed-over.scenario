@@ -1,0 +1,37 @@
+[statement]
+A candidate whose `!` entry forbids a name a package requires, which the
+one provider installed for it answers, is passed over: `top` needs `z`
+and `x`, `z` needs `F`, which `f1` alone provides, and `x` 2 forbids `F`;
+apk installs `x` 1. Where `x` 2 forbids `f1` itself, a name nothing
+requires, apk refuses
+(`a-candidate-forbidding-an-installed-package-is-not-passed-over`).
+
+[repository]
+P:top
+V:1
+D:z x
+
+P:z
+V:1
+D:F
+
+P:f1
+V:1
+k:100
+p:F
+
+P:x
+V:2
+D:!F
+
+P:x
+V:1
+
+[request]
+top
+
+[answer apk-tools 3.0.10-r1]
+install f1 1
+install z 1
+install x 1
+install top 1

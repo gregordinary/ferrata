@@ -1,0 +1,26 @@
+[statement]
+A candidate passed over for a fault of its own answers no dependency of
+another candidate for the same name, so one whose dependency only it
+answers is passed over in turn: `d` is requested; `a` 2 provides `d` at no
+version and needs `c`, which nothing provides, and `d`, which the request
+requires, so it is passed over; `d` 3 needs `a`, which only `a` 2 answers,
+and is passed over too; apk installs `d` 1.
+
+[repository]
+P:d
+V:1
+
+P:d
+V:3
+D:a
+
+P:a
+V:2
+D:c d
+p:d
+
+[request]
+d
+
+[answer apk-tools 3.0.10-r1]
+install d 1

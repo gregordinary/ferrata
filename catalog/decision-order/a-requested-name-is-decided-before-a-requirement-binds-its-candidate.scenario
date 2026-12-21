@@ -1,0 +1,49 @@
+[statement]
+Observed; the rule is not yet known. `so:x` and `b` are requested; `b` 3
+provides `v` and `so:x` at no version and needs `c`, and `c` 2 provides `v`
+at version 2; `d` 3 provides `so:x` with a priority and needs `a`, and `a`
+3 needs `v<3`, which would rule `b` 3 out
+(`providers/a-requirement-binds-a-provider-at-no-version`). apk installs
+`b` 3, then `c` 2, which `b` 3 cannot stand beside, and refuses.
+
+[repository]
+P:a
+V:3
+D:v<3
+
+P:c
+V:2
+p:v=2
+
+P:b
+V:1
+
+P:d
+V:3
+k:1
+D:a
+p:so:x
+
+P:f
+V:1
+i:d c
+
+[repository]
+P:b
+V:3
+D:c
+p:v so:x
+
+[request]
+so:x
+b
+
+[answer apk-tools 3.0.10-r1]
+| ERROR: unable to select packages:
+|   c-2:
+|     conflicts: b-3[v=2]
+|     satisfies: b-3[c]
+|   b-3:
+|     conflicts: c-2[v]
+|     satisfies: world[b] world[so:x]
+refused

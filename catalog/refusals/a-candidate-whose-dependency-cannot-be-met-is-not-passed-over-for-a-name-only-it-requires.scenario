@@ -1,0 +1,26 @@
+[statement]
+A candidate whose dependency nothing can meet is not passed over where
+the name it depends on beside is required by nothing but the candidate
+itself: `x` 2 needs `missing` and `z`, `x` 1 nothing, and apk chooses `x`
+2 and refuses. Where the request names `z` too, apk installs `x` 1
+(`a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-its-own-dependency-on-a-requested-name`).
+
+[repository]
+P:x
+V:2
+D:missing z
+
+P:z
+V:1
+
+P:x
+V:1
+
+[request]
+x
+
+[answer apk-tools 3.0.10-r1]
+| ERROR: unable to select packages:
+|   missing (no such package):
+|     required by: x-2[missing]
+refused

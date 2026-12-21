@@ -1,0 +1,32 @@
+[statement]
+Observed; the rule is not yet known. A requested name some package
+carries is decided before a name a package depends on, where a candidate
+of that name provides the requested name at no version: `c` and `b` are
+requested, `c` 1 needs `f`, `f` 3 provides `b` at no version, `f` 1
+provides nothing, and `b` 3 carries `b`. apk installs `b` 3, which keeps
+`f` 3 out, then `f` 1, where deciding `f` first would install `f` 3, which
+answers `b`.
+
+[repository]
+P:f
+V:3
+p:b
+
+P:f
+V:1
+
+P:b
+V:3
+
+P:c
+V:1
+D:f
+
+[request]
+c
+b
+
+[answer apk-tools 3.0.10-r1]
+install b 3
+install f 1
+install c 1

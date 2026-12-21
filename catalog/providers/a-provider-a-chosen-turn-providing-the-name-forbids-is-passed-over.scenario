@@ -1,0 +1,31 @@
+[statement]
+A package of a name that a package with a condition the request completes
+forbids is passed over for that name where the conditional package
+provides it: `c` 3, installed if `a` is, provides `f` at no version with a
+priority and forbids `f`; `f` and `a` are requested, and apk installs `a`
+3 and `c` 3, rather than `f` 2. Without the condition, apk installs `f` 2.
+
+[repository]
+P:a
+V:2
+
+P:c
+V:3
+k:100
+D:!f
+p:f
+i:a
+
+P:a
+V:3
+
+P:f
+V:2
+
+[request]
+f
+a
+
+[answer apk-tools 3.0.10-r1]
+install a 3
+install c 3

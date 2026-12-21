@@ -1,0 +1,46 @@
+[statement]
+Observed; the rule is not yet known in full. A name a package installed
+provides at no version, required before that package was installed, is
+still decided where its preliminary choice is another package, as
+`install-if/a-package-installed-for-its-condition-does-not-answer-a-name-required-before`
+shows for a package installed for its condition: `w` is requested, `a` 2
+provides it and needs `e` and `d`; `d` 3 forbids `w`, so `f` 1, which
+provides `d` and `e` at no version, is installed for `d`; `e` 3, chosen
+for `e` before, is installed beside it, and apk refuses. Where `a` 2 needs
+`d` before `e`, the choices take `f` 1 for both, and apk installs `f` 1
+and `a` 2.
+
+[repository]
+P:a
+V:2
+D:e d
+p:w=3
+
+P:d
+V:3
+D:!w
+
+P:b
+V:1
+p:d
+
+P:e
+V:3
+
+P:f
+V:1
+k:10
+p:d e
+
+[request]
+w
+
+[answer apk-tools 3.0.10-r1]
+| ERROR: unable to select packages:
+|   e-3:
+|     conflicts: f-1
+|     satisfies: a-2[e]
+|   f-1:
+|     conflicts: e-3[e]
+|     satisfies: a-2[e] a-2[d]
+refused

@@ -3,7 +3,7 @@ A package whose `!` entry forbids the package completing its condition is
 passed over, not a cause to refuse: `b`, triggered by `d`, conflicts with
 `d`, and `d` is installed alone. A conflict with another requested
 package refuses the request
-(`install-if/a-conflict-with-the-request-refuses-it`).
+(`install-if/a-conflict-with-the-request-passes-over-the-package`).
 
 [repository]
 P:b

@@ -1,0 +1,35 @@
+[statement]
+A candidate depending on a name a package beside the chain of
+requirements requires ties the name as one up the chain does
+(`a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-further-up`):
+`top` needs `z` and `b`, `b` needs `a`, and `a` 1 needs `z`; apk passes
+over `a` 3, which needs `missing`, and installs `a` 1.
+
+[repository]
+P:top
+V:1
+D:z b
+
+P:z
+V:1
+
+P:a
+V:1
+D:z
+
+P:a
+V:3
+D:missing
+
+P:b
+V:2
+D:a
+
+[request]
+top
+
+[answer apk-tools 3.0.10-r1]
+install z 1
+install a 1
+install b 2
+install top 1

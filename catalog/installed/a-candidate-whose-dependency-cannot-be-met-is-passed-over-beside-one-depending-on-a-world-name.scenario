@@ -1,0 +1,29 @@
+[statement]
+The world ties a candidate whose dependency nothing can meet as the
+request does: `x` 2 needs `missing`, `x` 1 needs `z`, and `z` is
+installed and in the world; apk passes `x` 2 over and installs `x` 1.
+
+[repository]
+P:x
+V:2
+D:missing
+
+P:x
+V:1
+D:z
+
+P:z
+V:1
+
+[installed]
+P:z
+V:1
+
+[world]
+z
+
+[request]
+x
+
+[answer apk-tools 3.0.10-r1]
+install x 1

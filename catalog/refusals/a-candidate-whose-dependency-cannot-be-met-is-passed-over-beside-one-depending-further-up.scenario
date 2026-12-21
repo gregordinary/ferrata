@@ -2,9 +2,9 @@
 As `a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-on-its-requirer`,
 through a package further up the chain of requirements: `top` needs `b`,
 `b` needs `a`, and `a` 1 needs `top`; apk passes over `a` 3, which needs
-`missing`, and installs `a` 1. A dependency on a package `top` needs
-beside `b`, or one reached only through another package, does not do this
-(`a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-for-a-package-beside-the-chain`).
+`missing`, and installs `a` 1. A dependency on a name `top` requires
+beside `b` ties it too
+(`a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-on-a-name-beside-the-chain`).
 
 [repository]
 P:top

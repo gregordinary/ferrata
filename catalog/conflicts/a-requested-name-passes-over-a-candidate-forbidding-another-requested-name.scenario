@@ -1,10 +1,11 @@
 [statement]
-A requested name does not give way to another requested name its best
-candidate forbids, as a name the request does not name does
+A requested name passes over a candidate whose `!` entry forbids the
+package installed for another requested name, as a name the request does
+not name gives way
 (`a-later-name-gives-way-to-a-requested-name-its-best-candidate-forbids`):
 `a` and `e` are requested, and `e` 3, the best candidate for `e`, forbids
-`a` 1, the one candidate for `a`. apk takes `e` 3 and refuses, though `e`
-2 forbids nothing.
+`a` 1, the one candidate for `a`; apk installs `a` 1 and `e` 2, which
+forbids nothing.
 
 [repository]
 P:a

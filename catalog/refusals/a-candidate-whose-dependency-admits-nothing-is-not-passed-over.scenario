@@ -1,7 +1,8 @@
 [statement]
 A dependency whose constraint no offered version meets does not rule its
-package out either: `x` 2.0 needs `y>5`, only `y` 1 is offered, and apk
-refuses rather than install `x` 1.0.
+package out either, where nothing ties the fault to its name: `x` 2.0
+needs `y>5`, only `y` 1 is offered, and apk refuses rather than install
+`x` 1.0.
 
 [repository]
 P:x

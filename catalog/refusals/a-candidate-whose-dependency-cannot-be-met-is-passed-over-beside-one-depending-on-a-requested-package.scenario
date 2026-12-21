@@ -5,7 +5,7 @@ where the candidate depends on a package the request names beside the
 requirer: `b` needs `a`, `a` 3 needs `missing`, `a` 1 needs `z`, and `b`
 and `z` are requested; apk installs `a` 1. Where `z` is needed beside `b`
 by a package, apk refuses
-(`a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-for-a-package-beside-the-chain`).
+(`a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-on-a-name-beside-the-chain`).
 
 [repository]
 P:z

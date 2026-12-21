@@ -1,0 +1,25 @@
+[statement]
+A package whose `install_if` holds and whose `!` entry forbids a package
+the request names is passed over: `extra`, installed if `base` is,
+forbids `docs`, both requested, and apk installs `base` and `docs`
+alone.
+
+[repository]
+P:base
+V:1.0
+
+P:docs
+V:1.0
+
+P:extra
+V:1.0
+i:base
+D:!docs
+
+[request]
+base
+docs
+
+[answer apk-tools 3.0.10-r1]
+install base 1.0
+install docs 1.0

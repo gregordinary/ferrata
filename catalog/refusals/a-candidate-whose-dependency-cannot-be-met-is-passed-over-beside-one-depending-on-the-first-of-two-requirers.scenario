@@ -4,7 +4,7 @@ where a name up the chain has two requirers: `top` needs `z` and `y`,
 each of which needs `q`, and `q` needs `n`. `n` 2 needs `missing`, and
 `n` 1 needs `z`, the first of the two; apk passes over `n` 2 and installs
 `n` 1. Where `n` 1 needs `y` instead, apk refuses
-(`a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-beside-one-depending-on-the-second-of-two-requirers`).
+(`a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-on-the-second-of-two-requirers`).
 
 [repository]
 P:top

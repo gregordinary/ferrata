@@ -24,9 +24,35 @@ and in what way.
   and no other: not one admitting earlier versions, in a dependency, a
   request, a condition or a `!` entry. `Dependency::admits_no_version` and
   `Record::answers` say so, as every resolution does. A provider of a name
-  that a package carrying the name forbids is passed over for it, and so
-  is a candidate of a name the request names that a candidate of a name
-  packages require forbids, as 3.0.10 passes them over.
+  that a package carrying the name forbids is passed over for it; so is a
+  package carrying a name that a package chosen to be installed for its
+  condition forbids while providing the name; and so is a candidate of a
+  name the request names that a candidate of a name packages require
+  forbids, whether or not that name is decided yet, as 3.0.10 passes them
+  over.
+- **Breaking.** A decision passes over a candidate with a fault of its
+  own, as apk-tools 3.0.10 does: a dependency no package installed or
+  still open admits, or a `!` entry leaving a name required from outside
+  the name's candidates nothing apk would choose to answer it. It does so
+  where a requirement from outside the name's candidates ties the fault to
+  the name, requested names included, and where a candidate apk would
+  choose is left, and for that name alone. 3.0.9 passed over only a
+  candidate whose dependency nothing could meet, beside one depending on a
+  package up the chain of requirements that brought the name, and never
+  for a name the request names. A new variant, `Exclusion::Forbids`,
+  explains a candidate passed over for its `!` entry, with the package
+  installed it forbids, where one is; `Exclusion::Unmeetable` explains one
+  passed over for its dependency. With the change above, no answer over Alpine
+  measured changes: over Alpine v3.24 and v3.23, every name alone; over
+  Alpine v3.24, 2,000 layered pairs, 2,000 whose root is installed from
+  v3.23, and 2,000 such pairs whose request also upgrades the first name.
+  Of 15,000 generated
+  repositories and requests, 276 are answered otherwise than apk-tools
+  3.0.10 answers them, where 0.1.0 answered 306 otherwise than 3.0.9.
+- A name the request or the world names takes its preliminary choice only
+  where apk would choose it, so one provided only at no version without a
+  priority is refused, as apk refuses it, though its one provider is the
+  choice.
 
 - The preliminary choices, the choices apk makes for names it has yet to
   decide so that they steer the decisions it makes first, are held to a

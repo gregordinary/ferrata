@@ -1,0 +1,26 @@
+[statement]
+A candidate whose `!` entry forbids a name it provides itself is not
+passed over for it, though the request requires the name: `a` 2 forbids
+`w` and provides `w` at version 1, `b` 1 provides `w` too, `a` 1 needs
+`missing`, and `w` and `a` are requested; apk installs `a` 2.
+
+[repository]
+P:a
+V:1
+D:missing
+
+P:b
+V:1
+p:w=1
+
+P:a
+V:2
+D:!w
+p:w=1
+
+[request]
+w
+a
+
+[answer apk-tools 3.0.10-r1]
+install a 2

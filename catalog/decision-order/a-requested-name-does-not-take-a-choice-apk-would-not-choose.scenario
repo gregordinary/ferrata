@@ -1,0 +1,40 @@
+[statement]
+A name the request names takes its preliminary choice only where apk would
+choose it: `v` and `w` are requested, `a` 1, the one provider of `w`,
+provides it at no version without a priority, and needs `c`. `c` 1, which
+provides `v` at version 1, needs `a~2`, which nothing offers, and is passed
+over for `v`; `c` 2, which provides `v` at no version with a priority, is
+installed for it. The preliminary choices take `a` 1 for `w`, and apk
+still refuses `w`, as for any requested name provided only at no version
+without a priority
+(`providers/a-name-provided-at-no-version-needs-a-priority`). Where `a`
+1 has a priority, apk installs `c` 2 and `a` 1.
+
+[repository]
+P:a
+V:1
+D:c
+p:w
+
+P:c
+V:1
+D:a~2 v
+p:v=1
+
+P:c
+V:2
+k:1
+p:v
+
+[request]
+v
+w
+
+[answer apk-tools 3.0.10-r1]
+| ERROR: unable to select packages:
+|   w (virtual):
+|     note: please select one of the 'provided by'
+|           packages explicitly
+|     provided by: a
+|     required by: world[w]
+refused

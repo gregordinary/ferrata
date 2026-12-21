@@ -1,6 +1,7 @@
 [statement]
-apk does not look ahead: of `x` 1.0 and 2.0, it chooses 2.0, whose
-dependency nothing provides, and refuses, rather than install 1.0.
+Where nothing ties a candidate's fault to its name, apk chooses the
+candidate: of `x` 1.0 and 2.0, it chooses 2.0, whose dependency nothing
+provides, and refuses, rather than install 1.0.
 
 [repository]
 P:x

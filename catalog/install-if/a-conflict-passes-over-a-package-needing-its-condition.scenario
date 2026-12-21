@@ -3,7 +3,7 @@ A package whose condition holds, and which forbids a package installed,
 is passed over where it depends on the package completing its condition:
 `b`, triggered by `d`, needs `d` and forbids `e`, both requested, and apk
 installs `d` and `e` alone. Without the dependency on `d`, apk refuses
-(`a-conflict-with-the-request-refuses-it`).
+(`a-conflict-with-the-request-passes-over-the-package`).
 
 [repository]
 P:b

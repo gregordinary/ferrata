@@ -1,0 +1,23 @@
+[statement]
+A candidate whose dependency no offered version meets is passed over
+where the request names the name it depends on: `c` 2 needs `a~2`, the
+request installs `a` 3, the one version offered, and apk installs `c` 1.
+
+[repository]
+P:c
+V:2
+D:a~2
+
+P:a
+V:3
+
+P:c
+V:1
+
+[request]
+a
+c
+
+[answer apk-tools 3.0.10-r1]
+install a 3
+install c 1

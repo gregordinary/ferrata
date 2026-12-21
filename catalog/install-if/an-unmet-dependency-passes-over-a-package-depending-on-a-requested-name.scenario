@@ -1,0 +1,26 @@
+[statement]
+A package whose condition holds and whose dependency cannot be met is
+passed over where it also depends on a name the request names: `extra`
+is installed if `base` is, and needs `missing` and `z`; `base` and `z`
+are requested, and apk installs them alone. Without `z` among its
+dependencies, apk refuses (`an-unmet-dependency-refuses-the-request`).
+
+[repository]
+P:base
+V:1
+
+P:extra
+V:1
+i:base
+D:missing z
+
+P:z
+V:1
+
+[request]
+base
+z
+
+[answer apk-tools 3.0.10-r1]
+install base 1
+install z 1

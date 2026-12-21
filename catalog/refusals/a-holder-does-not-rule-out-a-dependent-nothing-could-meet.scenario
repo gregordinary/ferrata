@@ -1,30 +1,37 @@
 [statement]
-A package installed does not rule out a candidate whose dependency on its
-name no package could ever meet: `python3` 3.14, installed for `a`, does
-not rule out `py` r10, which needs `python3~3.12`, and no `python3` 3.12 is
-offered; apk chooses `py` r10 and refuses, rather than install r9. Contrast
-`a-holder-rules-out-a-dependent-another-version-would-meet`.
+A package installed rules out no candidate whose dependency on its name no
+package could ever meet: `d` 2, requested, provides `so:x` at version 3,
+and `a` 1, which `b` 2 needs, needs `so:x<3`, which nothing offers.
+Nothing ties `a`'s fault to a requirement from outside its candidates, and
+`a` has no other candidate, so apk installs `b` 2 and `a` 1 and refuses,
+rather than install `b` 1. Where another version would meet the
+dependency, the holder rules it out
+(`decision-order/a-holder-rules-out-a-dependent-another-version-would-meet`).
 
 [repository]
-P:python3
-V:3.14.10-r1
-
 P:a
 V:1
-D:python3~3.14
+D:so:x<3
 
-P:py
-V:1.1-r9
+P:d
+V:2
+p:so:x=3
 
-P:py
-V:1.1-r10
-D:python3~3.12
+[repository]
+P:b
+V:2
+D:a
+
+P:b
+V:1
 
 [request]
-a
-py
+b
+d>=2
 
 [answer apk-tools 3.0.10-r1]
-install python3 3.14.10-r1
-install a 1
-install py 1.1-r9
+| ERROR: unable to select packages:
+|   d-2:
+|     breaks: a-1[so:x<3]
+|     satisfies: world[d>=2]
+refused

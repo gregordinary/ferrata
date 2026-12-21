@@ -4,7 +4,7 @@ packages only provide, where another package could answer that name
 (`a-dependency-gives-way-to-a-choice-needing-it`): `a` needs `w`, which
 `c` 3 and `d` 1 provide; `c` 3 needs `f`, and `f` 3, the best candidate
 for `f`, forbids `w`. apk takes `c` 3 and `f` 2. Contrast
-`a-dependency-does-not-give-way-to-the-one-provider-of-a-name-needing-it`.
+`a-dependency-passes-over-a-candidate-forbidding-the-one-provider-of-a-name-needing-it`.
 
 [repository]
 P:f

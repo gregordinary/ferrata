@@ -175,9 +175,11 @@ fn a_package_whose_own_name_strands_it_is_never_a_candidate() {
 
 #[test]
 fn a_conflict_with_an_installed_package_is_forbidden() {
-    let records = records("P:base\nV:1\n\nP:docs\nV:1\n\nP:extra\nV:1\ni:base\nD:!docs");
+    // `docs` is installed for `v` alone, so nothing requires the name
+    // `extra`'s `!` entry names, and `extra` is not passed over.
+    let records = records("P:base\nV:1\n\nP:docs\nV:1\nk:1\np:v\n\nP:extra\nV:1\ni:base\nD:!docs");
     let resolver = Resolver::new(Dialect::V3_0).repository(&records);
-    let refusal = resolver.resolve(&request(&["base", "docs"])).unwrap_err();
+    let refusal = resolver.resolve(&request(&["base", "v"])).unwrap_err();
     assert_eq!(refusal.kind(), RefusalKind::Forbidden);
     assert_eq!(refusal.requirement().name(), "docs");
     assert_eq!(refusal.holder().map(Package::name).unwrap(), "docs");
@@ -215,9 +217,10 @@ fn a_requirement_says_which_records_answer_it() {
     let refusal = resolver.resolve(&request(&["old"])).unwrap_err();
     assert_eq!(answering(refusal.requirement()), ["lib"]);
     // A `!` entry is answered by what it forbids.
-    let forbidding = records("P:base\nV:1\n\nP:docs\nV:1\n\nP:extra\nV:1\ni:base\nD:!docs");
+    let forbidding =
+        records("P:base\nV:1\n\nP:docs\nV:1\nk:1\np:v\n\nP:extra\nV:1\ni:base\nD:!docs");
     let resolver = Resolver::new(Dialect::V3_0).repository(&forbidding);
-    let refusal = resolver.resolve(&request(&["base", "docs"])).unwrap_err();
+    let refusal = resolver.resolve(&request(&["base", "v"])).unwrap_err();
     assert!(refusal.requirement().answered_by(&forbidding[1]));
     assert!(!refusal.requirement().answered_by(&forbidding[0]));
 }
@@ -619,6 +622,33 @@ fn a_root_s_changes_are_explained() {
         Some(&Exclusion::Uninstallable)
     );
     assert!(resolution.reason(&root[0]).is_none());
+}
+
+#[test]
+fn a_candidate_passed_over_for_its_conflict_says_what_it_forbids() {
+    // `x` 2, held and in the world, forbids `a`, which the request
+    // installs: it is passed over for `x` 1, and dropped for its `!` entry.
+    let offered = records("P:x\nV:2\nD:!a\n\nP:x\nV:1\n\nP:a\nV:1");
+    let root = records("P:x\nV:2\nD:!a");
+    let world = [Dialect::V3_0.dependency("x").unwrap()];
+    let resolver = Resolver::new(Dialect::V3_0)
+        .repository(&offered)
+        .installed(&root, &world);
+    let resolution = resolver.resolve(&request(&["a"])).unwrap();
+    assert_eq!(
+        resolution.exclusion(&root[0]),
+        Some(&Exclusion::Forbids {
+            entry: Dialect::V3_0.dependency("!a").unwrap(),
+            holder: Some(Package::of(&offered[2])),
+        })
+    );
+    assert_eq!(
+        explained(&resolution, &root[0]),
+        [
+            "x-2 is dropped: its !a forbids a-1, which answers a name required",
+            "a-1 is installed for a, required by the request",
+        ]
+    );
 }
 
 #[test]

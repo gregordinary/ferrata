@@ -1,0 +1,26 @@
+[statement]
+A candidate whose dependency no offered version meets is passed over where
+a package installed for the request holds the name it depends on, though
+the dependency does not admit it: `q`, requested, provides `python3` at
+3.14, and `py` r10 needs `python3~3.12`, which nothing offers; apk installs
+`py` r9.
+
+[repository]
+P:q
+V:1
+p:python3=3.14
+
+P:py
+V:1.1-r9
+
+P:py
+V:1.1-r10
+D:python3~3.12
+
+[request]
+q
+py
+
+[answer apk-tools 3.0.10-r1]
+install py 1.1-r9
+install q 1

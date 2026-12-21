@@ -1,0 +1,39 @@
+[statement]
+A candidate with a fault of its own is not passed over where every other
+candidate is one apk would not choose: `v` and `w` are requested; `c` 1,
+which provides `v` at version 1, needs `a~2`, which nothing offers, and
+`v`; `c` 2 provides `v` at no version without a priority. apk chooses `c`
+1 for `v`; `a` 1, chosen for `w`, does not admit `a~2`, and apk refuses.
+Passing `c` 1 over would leave `v` to wait, and `c` 2, chosen for `c`, which
+`a` 1 needs, would answer it.
+
+[repository]
+P:d
+V:1
+p:w=2
+
+P:a
+V:1
+k:1
+D:c
+p:w
+
+P:c
+V:1
+D:a~2 v
+p:v=1
+
+P:c
+V:2
+p:v
+
+[request]
+v
+w
+
+[answer apk-tools 3.0.10-r1]
+| ERROR: unable to select packages:
+|   a-1:
+|     breaks: c-1[a~2]
+|     satisfies: world[w]
+refused

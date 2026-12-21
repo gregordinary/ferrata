@@ -61,7 +61,7 @@
 //!   `conflicts/a-requested-package-s-dependency-gives-way-to-it`,
 //!   `installed/a-world-name-gives-way-to-a-requested-name`); a name the
 //!   request names does not give way
-//!   (`conflicts/a-conflict-between-two-requested-names-steers-neither`).
+//!   (`conflicts/a-candidate-forbidding-some-candidates-of-a-requested-name-is-not-passed-over`).
 //!   Such a name gives way too to an earlier choice that depends on it
 //!   (`conflicts/a-dependency-gives-way-to-a-choice-needing-it`,
 //!   `installed/an-installed-dependency-gives-way-to-a-choice-needing-it`),
@@ -876,7 +876,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
     /// `conflicts/a-dependency-gives-way-to-one-of-two-providers-needing-it`,
     /// `installed/an-installed-dependency-gives-way-to-a-choice-needing-it`);
     /// one the request names does not
-    /// (`conflicts/a-conflict-between-two-requested-names-steers-neither`).
+    /// (`conflicts/a-candidate-forbidding-some-candidates-of-a-requested-name-is-not-passed-over`).
     fn yields(
         &self,
         requested: &BTreeMap<NameId, &Dependency>,

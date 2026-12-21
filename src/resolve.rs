@@ -179,30 +179,77 @@
 //!   A required name left with a single candidate holds what that candidate
 //!   would hold before it is decided, and rules out what that excludes
 //!   (`decision-order/a-sole-candidate-holds-its-names-before-it-is-chosen`).
-//! - **No lookahead of its own.** Nothing else rules a candidate out. One
-//!   whose dependency no package could ever meet is chosen, and the request
-//!   refused (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over`),
-//!   even where a package installed holds the name it needs
-//!   (`refusals/a-holder-does-not-rule-out-a-dependent-nothing-could-meet`);
-//!   so is one whose `!` entry forbids a package installed already
-//!   (`conflicts/a-candidate-forbidding-an-installed-package-is-not-passed-over`),
-//!   and one that conflicts with itself
+//! - **Faults of a candidate's own.** Nothing else rules a candidate out
+//!   before its decision. One that conflicts with itself is chosen, and
+//!   the request refused
 //!   (`providers/a-package-conflicting-with-itself-is-still-chosen`,
-//!   `install-if/a-package-conflicting-with-itself-refuses-once-its-condition-holds`).
-//!   One exception: where a candidate for a name depends on a package up
-//!   the chain of requirements that brought the name, or on one installed
-//!   for the request or the world, the candidates whose dependency nothing
-//!   installed or open admits are passed over
-//!   (`refusals/a-candidate-depending-back-on-its-requirer-is-passed-over-when-unmet`,
-//!   `refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-on-its-requirer`,
-//!   `refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-further-up`),
-//!   but not for a name the request or the world states itself
-//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-for-a-requested-name`).
-//!   The chain runs through the name each package on it was chosen for, a
-//!   name it only provides included
-//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-further-up-through-a-provided-name`),
-//!   and ends at a package installed for its condition
-//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-beside-one-depending-above-a-condition`).
+//!   `install-if/a-package-conflicting-with-itself-refuses-once-its-condition-holds`),
+//!   and a package installed rules out no candidate whose dependency on its
+//!   name no package could ever meet
+//!   (`refusals/a-holder-does-not-rule-out-a-dependent-nothing-could-meet`).
+//!   A decision passes over a candidate with a fault in one of its own
+//!   entries, where a requirement from outside the name's candidates ties
+//!   the fault to the name, and takes the next candidate
+//!   (`refusals/each-candidate-whose-dependency-cannot-be-met-is-passed-over`),
+//!   but only where a candidate apk would choose is left; otherwise it
+//!   chooses as it would have, and refuses
+//!   (`refusals/a-name-every-candidate-of-which-has-a-fault-of-its-own-is-refused`,
+//!   `refusals/a-candidate-with-a-fault-of-its-own-is-not-passed-over-for-one-apk-would-not-choose`).
+//!   It passes the candidate over for that name alone: a decision for
+//!   another name the candidate provides may still choose it
+//!   (`refusals/a-candidate-passed-over-for-a-name-is-passed-over-for-that-name-alone`).
+//!   The faults:
+//!   - A dependency no package installed or open admits
+//!     (`refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-for-a-requested-name`,
+//!     `decision-order/a-later-candidate-a-requested-package-fails-is-passed-over`),
+//!     a candidate passed over for the same name aside
+//!     (`decision-order/a-candidate-needing-only-a-candidate-passed-over-is-passed-over`);
+//!     not one a package admits that cannot be installed itself
+//!     (`refusals/a-candidate-whose-dependency-is-met-by-a-package-that-cannot-be-installed-is-not-passed-over`).
+//!     It is tied where a candidate for the name, the faulty one included,
+//!     depends on a name the request, the world, a package installed for a
+//!     name, or every candidate of another name requires
+//!     (`refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-its-own-dependency-on-a-requested-name`,
+//!     `installed/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-on-a-world-name`,
+//!     `refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-on-a-name-beside-the-chain`,
+//!     `refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-on-a-name-required-further-down`,
+//!     `refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-below-a-condition-beside-one-depending-on-a-required-name`,
+//!     `refusals/a-candidate-needing-a-version-of-a-required-name-nothing-offers-is-passed-over`);
+//!     on a name a package installed for the request or the world holds
+//!     (`refusals/a-candidate-needing-a-version-of-a-name-a-requested-package-holds-is-passed-over`);
+//!     or on a package up the chain of requirements that brought the name,
+//!     or installed for the request or the world
+//!     (`refusals/a-candidate-depending-back-on-its-requirer-is-passed-over-when-unmet`,
+//!     `refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-on-its-requirer`,
+//!     `refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-further-up`,
+//!     `refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-on-a-requested-package`).
+//!     The chain runs through the name each package on it was chosen for, a
+//!     name it only provides included
+//!     (`refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-further-up-through-a-provided-name`),
+//!     but through the name a single candidate not yet installed carries
+//!     (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-beside-one-depending-further-up-through-single-providers`).
+//!     A name only the faulty candidate requires does not tie it
+//!     (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-for-a-name-only-it-requires`),
+//!     nor one only a package installed for its condition requires
+//!     (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-beside-one-depending-on-a-name-a-condition-requires`),
+//!     and where nothing does, the candidate is chosen
+//!     (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over`).
+//!   - A `!` entry on a name required from outside the name's candidates
+//!     that leaves it nothing apk would choose: one admitting the package
+//!     installed for it
+//!     (`conflicts/a-requested-name-passes-over-a-candidate-forbidding-another-requested-name`,
+//!     `conflicts/a-candidate-forbidding-a-required-name-its-installed-provider-answers-is-passed-over`,
+//!     `conflicts/a-dependency-passes-over-a-candidate-forbidding-the-one-provider-of-a-name-needing-it`),
+//!     or, before any is, every candidate apk would choose for it
+//!     (`conflicts/a-candidate-forbidding-every-candidate-of-a-requested-name-is-passed-over`,
+//!     `conflicts/a-candidate-forbidding-a-requested-name-only-another-candidate-answers-is-passed-over`).
+//!     Not one leaving it a candidate
+//!     (`conflicts/a-candidate-forbidding-some-candidates-of-a-requested-name-is-not-passed-over`),
+//!     one on a name the candidate provides itself
+//!     (`conflicts/a-candidate-forbidding-a-requested-name-it-provides-is-not-passed-over`),
+//!     nor one on a name nothing requires, which a package installed for
+//!     another name holds
+//!     (`conflicts/a-candidate-forbidding-an-installed-package-is-not-passed-over`).
 //! - **Conflicts.** A package's `!` dependency forbids every package the
 //!   entry admits, a package providing the name included
 //!   (`conflicts/a-conflict-reaches-a-provided-name`,
@@ -232,9 +279,12 @@
 //!   (`install-if/a-condition-forbidding-a-name-the-package-provides-at-no-version-waits-for-the-package-itself`).
 //!   A package whose condition holds and whose dependency cannot be met, or
 //!   whose `!` entry forbids a package installed, refuses the request
-//!   (`install-if/an-unmet-dependency-refuses-the-request`,
-//!   `install-if/a-conflict-with-the-request-refuses-it`), unless it
-//!   depends on a name a package completing its condition provides, or
+//!   (`install-if/an-unmet-dependency-refuses-the-request`), unless it has
+//!   a fault of its own that a candidate for its name would be passed over
+//!   for (see "Faults of a candidate's own"
+//!   above; `install-if/a-conflict-with-the-request-passes-over-the-package`,
+//!   `install-if/an-unmet-dependency-passes-over-a-package-depending-on-a-requested-name`),
+//!   or depends on a name a package completing its condition provides, or
 //!   forbids that package: then it is passed over
 //!   (`install-if/an-unmet-dependency-passes-over-a-package-needing-its-condition`,
 //!   `install-if/an-unmet-dependency-passes-over-a-package-needing-a-name-its-condition-s-package-provides`,
@@ -293,7 +343,7 @@
 //! (`conflicts/a-later-name-gives-way-to-a-requested-name-its-best-candidate-forbids`,
 //! `installed/a-world-name-gives-way-to-a-requested-name`); a name the
 //! request names does not
-//! (`conflicts/a-conflict-between-two-requested-names-steers-neither`).
+//! (`conflicts/a-candidate-forbidding-some-candidates-of-a-requested-name-is-not-passed-over`).
 //! A choice kept from its name's best candidate by an earlier one reserves
 //! that candidate's names against it
 //! (`install-if/a-condition-that-never-holds-reserves-a-provider`), unless a
@@ -541,30 +591,13 @@
 //! does, and the rule behind it is not yet known.
 //!
 //! - **Passing over a candidate with a fault of its own.** apk passes over
-//!   a candidate whose dependency nothing can meet, whose dependency the
-//!   package chosen for that name does not admit, or whose `!` entry
-//!   forbids a package chosen, where a requirement from outside the name's
-//!   candidates ties it, and takes the next candidate; ferrata passes over
-//!   only some of these and refuses the rest. Such a candidate passed over
-//!   beside one depending on a package the request names
-//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-on-a-requested-package`),
-//!   beside one needing the name the candidate carries
-//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-needing-its-name`),
-//!   beside one depending above a package installed for its condition
-//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-beside-one-depending-above-a-condition`),
-//!   through a package beside the chain of requirers
-//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-for-a-package-beside-the-chain`),
-//!   and for a requested name
-//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-for-a-requested-name`,
-//!   `decision-order/a-later-candidate-a-requested-package-fails-is-chosen-and-refused`);
-//!   one a holder leaves no version of a dependency for
-//!   (`refusals/a-holder-does-not-rule-out-a-dependent-nothing-could-meet`);
-//!   and one whose `!` entry forbids a package chosen
-//!   (`conflicts/a-conflict-between-two-requested-names-steers-neither`,
-//!   `conflicts/a-dependency-does-not-give-way-to-the-one-provider-of-a-name-needing-it`,
-//!   `install-if/a-conflict-with-the-request-refuses-it`). Several of these
-//!   scenarios' names state what apk did before it passed such candidates
-//!   over.
+//!   a candidate for a name packages only provide whose dependency nothing
+//!   can meet, beside one depending on the name the candidate carries,
+//!   though no requirement from outside the name's candidates ties it
+//!   (`refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-needing-its-name`);
+//!   and a provider with a fault of its own, though every other candidate
+//!   is one apk would not choose
+//!   (`decision-order/a-candidate-with-a-fault-of-its-own-is-passed-over-for-one-apk-would-not-choose`).
 //! - **Packages installed for their condition.** A package whose condition
 //!   the walk completes waits for its turn where apk's table puts it after
 //!   another package's decision
@@ -572,6 +605,9 @@
 //!   package installed for its condition does not answer a name at no
 //!   version required before it was installed
 //!   (`install-if/a-package-installed-for-its-condition-does-not-answer-a-name-required-before`).
+//!   Nor does a package chosen for another name, where the name's
+//!   preliminary choice is another package
+//!   (`decision-order/a-name-a-package-installed-provides-at-no-version-is-still-decided-for-its-choice`).
 //!   A package whose condition holds waits for the decision of a name it is
 //!   a candidate for
 //!   (`install-if/a-package-whose-condition-holds-waits-for-the-decision-of-a-name-it-is-a-candidate-for`).
@@ -580,6 +616,15 @@
 //!   (`install-order/a-condition-forbidding-a-package-to-come-keeps-its-package-from-the-walk`).
 //! - **Choices steered by names decided later.** apk follows these, and
 //!   ferrata does not:
+//!   - a requested name some package carries is decided before a name a
+//!     package depends on, one of whose candidates provides the requested
+//!     name at no version
+//!     (`decision-order/a-requested-name-a-dependency-s-candidate-provides-at-no-version-is-decided-before-the-dependency`),
+//!     and before a requirement that would rule out its best candidate
+//!     (`decision-order/a-requested-name-is-decided-before-a-requirement-binds-its-candidate`);
+//!   - a requested name is steered from a candidate the best candidate of
+//!     another requested name, later in name order, forbids
+//!     (`conflicts/a-requested-name-is-steered-from-a-candidate-an-earlier-requested-name-s-best-candidate-forbids`);
 //!   - a name some package carries, left only a provider at no version,
 //!     takes it once it is chosen for another name
 //!     (`decision-order/a-carried-name-left-only-a-provider-at-no-version-takes-it-once-chosen`);

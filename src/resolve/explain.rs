@@ -189,12 +189,25 @@ pub enum Exclusion {
         /// The package completing its condition that it is tied to.
         completing: Package,
     },
-    /// Its dependency admits no package installed or still open. apk
-    /// passes such a candidate over, rather than choose it and refuse,
-    /// where a candidate for the same name depends on a package up the
-    /// chain of requirements that brought the name, or on one installed
-    /// for the request or the world.
+    /// Its dependency admits no package installed or still open. apk passes
+    /// such a candidate over, rather than choose it and refuse, where a
+    /// requirement from outside the name's candidates ties the fault to the
+    /// name and a candidate apk would choose is left (see the
+    /// [`resolve`](super) module's "Faults of a candidate's own").
     Unmeetable(Dependency),
+    /// Its `!` entry `entry` leaves a name required from outside the
+    /// candidates of the name it was passed over for nothing apk would
+    /// choose to answer it: it forbids `holder`, the package installed that
+    /// answers the name, or, where none is yet, every candidate apk would
+    /// choose for the name. apk passes such a candidate over, rather than
+    /// choose it and refuse, where a candidate apk would choose is left.
+    Forbids {
+        /// The `!` entry.
+        entry: Dependency,
+        /// The package installed that answers the name the entry names,
+        /// where one does.
+        holder: Option<Package>,
+    },
     /// Its `install_if` condition held, and its dependency admits only
     /// packages holding a name a `!` entry of the condition names, which
     /// apk keeps out of the package's own dependencies.
@@ -230,6 +243,20 @@ impl fmt::Display for Exclusion {
             Exclusion::Unmeetable(entry) => write!(
                 f,
                 "its dependency {entry} admits nothing that could be installed"
+            ),
+            Exclusion::Forbids {
+                entry,
+                holder: Some(holder),
+            } => write!(
+                f,
+                "its {entry} forbids {holder}, which answers a name required"
+            ),
+            Exclusion::Forbids {
+                entry,
+                holder: None,
+            } => write!(
+                f,
+                "its {entry} forbids every package apk would choose for a name required"
             ),
             Exclusion::Passed { entry, completing } if entry.is_conflict() => write!(
                 f,

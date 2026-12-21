@@ -667,6 +667,14 @@ fn causes(step: &Step) -> Vec<Cause<'_>> {
                 vec![Cause::Package(holder)]
             }
             Exclusion::Passed { completing, .. } => vec![Cause::Package(completing)],
+            Exclusion::Forbids {
+                holder: Some(holder),
+                ..
+            } => vec![Cause::Package(holder)],
+            Exclusion::Forbids {
+                entry,
+                holder: None,
+            } => vec![Cause::Name(entry.name())],
             Exclusion::Stranded(_)
             | Exclusion::Uninstallable
             | Exclusion::Unrequired

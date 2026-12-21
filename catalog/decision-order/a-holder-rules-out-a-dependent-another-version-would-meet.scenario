@@ -3,7 +3,7 @@ A package installed rules out a candidate whose dependency on its name it
 does not meet, where another package could: `python3` 3.14, installed for
 `a`, rules out `py` r10, which needs `python3~3.12`, since `python3` 3.12
 is offered too, and `py` r9 is installed. Contrast
-`refusals/a-holder-does-not-rule-out-a-dependent-nothing-could-meet`.
+`refusals/a-candidate-needing-a-version-of-a-required-name-nothing-offers-is-passed-over`.
 
 [repository]
 P:python3

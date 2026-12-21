@@ -1,0 +1,37 @@
+[statement]
+A candidate is passed over for one name alone, and stays open for the
+others: `b` is requested, and `c` 1, which provides `b` and `so:x` at no
+version, needs `f`, which nothing provides; `b` 3 needs `b`, which the
+request requires, so `c` 1 is passed over for `b`, and `b` 3 is installed.
+`b` 3 needs `e`, whose one package needs `so:x`, which only `c` 1 provides,
+at no version without a priority, and apk refuses for `so:x`. Were `c` 1
+ruled out, `e` 3 and `b` 3 could not be installed, and `b` 2 would be.
+
+[repository]
+P:b
+V:3
+D:b e
+
+P:e
+V:3
+D:so:x
+
+P:b
+V:2
+
+P:c
+V:1
+D:f
+p:b so:x
+
+[request]
+b
+
+[answer apk-tools 3.0.10-r1]
+| ERROR: unable to select packages:
+|   so:x (virtual):
+|     note: please select one of the 'provided by'
+|           packages explicitly
+|     provided by: c
+|     required by: e-3[so:x]
+refused

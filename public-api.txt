@@ -265,6 +265,9 @@ pub ferrata::resolve::Exclusion::Blocked::entry: ferrata::dependency::Dependency
 pub ferrata::resolve::Exclusion::Blocked::holder: ferrata::resolve::Package
 pub ferrata::resolve::Exclusion::Condition
 pub ferrata::resolve::Exclusion::Forbidden(ferrata::resolve::Requirement)
+pub ferrata::resolve::Exclusion::Forbids
+pub ferrata::resolve::Exclusion::Forbids::entry: ferrata::dependency::Dependency
+pub ferrata::resolve::Exclusion::Forbids::holder: core::option::Option<ferrata::resolve::Package>
 pub ferrata::resolve::Exclusion::Held
 pub ferrata::resolve::Exclusion::Held::holder: ferrata::resolve::Package
 pub ferrata::resolve::Exclusion::Held::name: ferrata::Name

@@ -219,10 +219,15 @@ enum Ruling<'r> {
     /// package given, which completes the condition, for the dependency or
     /// `!` entry on the name.
     Passed(NameId, &'r Dependency, PackageId),
-    /// The dependency on the name admits no package installed or open, and
-    /// a candidate for the same name depends on a package up the chain of
-    /// requirements or installed for the request.
+    /// A decision passed the package over for a fault of its own (see
+    /// [`Solve::faulty`]): its dependency on the name admits no package
+    /// installed or open but those passed over with it. A package passed
+    /// over for a name alone stays open, and is noted in [`Solve::passed`].
     Unmeetable(NameId, &'r Dependency),
+    /// A decision passed the package over for a fault of its own: its `!`
+    /// entry on the name, which is required from outside the candidates,
+    /// leaves the name nothing apk would choose ([`Solve::forbids_required`]).
+    Forbids(NameId, &'r Dependency),
     /// The package, installed for its condition, depends on the name, and
     /// the dependency admits only packages holding a name a `!` entry of
     /// the condition names.
@@ -397,6 +402,10 @@ struct Solve<'u, 'a: 'r, 'r> {
     stranding: Vec<Vec<Stranding>>,
     /// Each package ruled out, with what ruled it out.
     rulings: Vec<(PackageId, Ruling<'r>)>,
+    /// Each candidate a decision passed over for a fault of its own (see
+    /// [`Solve::faulty`]), with the fault, in the order passed over. It
+    /// stays open for the names it was not passed over for.
+    passed: Vec<(PackageId, Ruling<'r>)>,
     /// Names whose candidates may have dwindled to one.
     narrowed: Vec<NameId>,
     /// The packages installed, in the order they were chosen.
@@ -464,6 +473,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             ruled: Vec::new(),
             stranding: vec![Vec::new(); universe.package_count()],
             rulings: Vec::new(),
+            passed: Vec::new(),
             narrowed: Vec::new(),
             chosen: Vec::new(),
             causes: Vec::new(),
@@ -1397,7 +1407,8 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
         if self.is_answered(name) {
             return Ok(());
         }
-        self.pass_over_unmeetable(name);
+        let candidates = self.candidates(name);
+        let faulty = self.faulty(name, &candidates);
         // A package holding a name a condition's `!` entry names is no
         // candidate below the package installed for that condition
         // (`install-if/a-condition-s-negated-entry-keeps-its-name-out-of-the-package-s-dependencies`,
@@ -1405,10 +1416,11 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
         // `install-if/a-condition-s-negated-entry-refuses-a-dependency-further-down`).
         let negated = self.negated_above(name);
         let universe = self.universe;
-        let mut candidates: Vec<_> = self
-            .candidates(name)
+        let mut candidates: Vec<_> = candidates
             .into_iter()
-            .filter(|&(package, _)| !holds_any(universe, package, &negated))
+            .filter(|&(package, _)| {
+                !faulty.contains(&package) && !holds_any(universe, package, &negated)
+            })
             .collect();
         let forbidden: Vec<bool> = candidates
             .iter()
@@ -1421,8 +1433,14 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
         if let Some(narrowed) = self.narrowing(name, &candidates) {
             candidates.retain(|(package, _)| narrowed.contains(package));
         }
+        // A name the request or the world names takes its preliminary
+        // choice only where apk would choose it
+        // (`decision-order/a-requested-name-does-not-take-a-choice-apk-would-not-choose`).
+        let asked = self.state(name).asked;
         if let Some(&preferred) = self.preferred.get(&name)
-            && candidates.iter().any(|&(package, _)| package == preferred)
+            && candidates.iter().any(|&candidate| {
+                candidate.0 == preferred && (!asked || universe.choosable(candidate))
+            })
         {
             return self.select(preferred, self.chosen_for(name));
         }
@@ -1519,18 +1537,22 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     }
 
     /// Whether `candidate`, for `name`, is passed over for a `!` entry
-    /// naming the name it carries of a package that could still be
-    /// installed, though that package is not chosen. Of a package carrying
-    /// `name` itself, where `candidate` only provides it
+    /// naming the name it carries of a package not installed. Of a package
+    /// carrying `name` itself, open, where `candidate` only provides it
     /// (`providers/a-provider-a-package-of-the-name-forbids-is-passed-over`,
     /// `providers/a-provider-another-version-of-the-name-forbids-is-passed-over`),
     /// but not by a name `candidate` provides
     /// (`providers/a-provider-forbidden-through-a-name-it-provides-is-not-passed-over`),
     /// nor by another provider
-    /// (`providers/a-provider-another-provider-forbids-is-not-passed-over`).
-    /// And for a name the request or the world names, of a package
-    /// carrying a name packages require, pending, which neither names
-    /// (`conflicts/a-requested-name-passes-over-a-candidate-a-required-name-s-candidate-forbids`),
+    /// (`providers/a-provider-another-provider-forbids-is-not-passed-over`),
+    /// unless that provider is one the preliminary choices chose to install
+    /// for its condition
+    /// (`providers/a-provider-a-chosen-turn-providing-the-name-forbids-is-passed-over`).
+    /// And for a name the request or the world names, of a package carrying
+    /// a name packages require, by requirements that each admit it, which
+    /// neither names, whether or not that name is decided yet
+    /// (`conflicts/a-requested-name-passes-over-a-candidate-a-required-name-s-candidate-forbids`,
+    /// `conflicts/a-requested-name-passes-over-a-candidate-a-decided-name-s-candidate-forbids`),
     /// but not where that name is requested too
     /// (`conflicts/a-requested-name-keeps-a-candidate-a-requested-name-s-candidate-forbids`),
     /// nor for a name only packages require
@@ -1541,14 +1563,17 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
         let carried = universe.package(candidate).name;
         let asked = self.state(name).asked;
         universe.name(carried).forbidders.iter().any(|&by| {
-            if by == candidate || self.fate(by) != Fate::Open {
+            if by == candidate || self.fate(by) == Fate::Installed {
                 return false;
             }
             let by_name = universe.package(by).name;
+            let open = self.fate(by) == Fate::Open;
             let ahead = if by_name == name {
-                carried != name
+                open && carried != name
+            } else if universe.package(by).candidacy(name).is_some() {
+                open && self.chosen_turns.contains(&by)
             } else {
-                asked && self.state(by_name).pending && !self.state(by_name).asked
+                asked && !self.state(by_name).asked && self.required_admitting(by_name, by)
             };
             ahead
                 && universe
@@ -1561,44 +1586,209 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
         })
     }
 
-    /// Rules out each candidate for `name` with a dependency no package
-    /// installed or open admits, where a candidate for it depends on a name
-    /// a package other than itself answers: one up the chain of
-    /// requirements that brought `name`, or one installed for the request
-    /// or the world. apk passes those candidates over there, where
-    /// elsewhere it would choose one and refuse
-    /// (`refusals/a-candidate-depending-back-on-its-requirer-is-passed-over-when-unmet`,
-    /// `refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-on-its-requirer`,
-    /// `refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-where-it-depends-on-its-requirer`,
-    /// `refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-further-up`).
-    /// The chain runs through the name each package installed on it was
-    /// chosen for, a name it only provides included
-    /// (`refusals/a-candidate-whose-dependency-cannot-be-met-is-passed-over-beside-one-depending-further-up-through-a-provided-name`),
-    /// but through the name a single candidate not yet installed carries
-    /// (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-beside-one-depending-further-up-through-single-providers`),
-    /// and it ends at a package installed for its condition
-    /// (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-beside-one-depending-above-a-condition`).
-    /// Not for a name the request or the world requires itself
-    /// (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-for-a-requested-name`),
-    /// nor through a package beside the chain
-    /// (`refusals/a-candidate-whose-dependency-cannot-be-met-is-not-passed-over-for-a-package-beside-the-chain`).
-    fn pass_over_unmeetable(&mut self, name: NameId) {
+    /// Whether `name` is required, by requirements that each admit
+    /// `package`, a package of the name.
+    fn required_admitting(&self, name: NameId, package: PackageId) -> bool {
         let universe = self.universe;
-        if self.state(name).asked {
-            return;
+        let version = universe.package(package).candidacy(name).flatten();
+        let requirements = &self.state(name).requirements;
+        !requirements.is_empty()
+            && requirements
+                .iter()
+                .all(|requirement| universe.admits(requirement.entry, name, package, version))
+    }
+
+    /// The candidates of `candidates`, those for `name`, that its decision
+    /// passes over for a fault of their own, each noted with its fault in
+    /// [`Solve::passed`]: a dependency no package installed or open admits,
+    /// where the name is tied to a requirement from outside its candidates
+    /// ([`Solve::tied`]); or a `!` entry leaving a name required from
+    /// outside the candidates nothing apk would choose to answer it
+    /// ([`Solve::forbids_required`]). A candidate passed over answers no
+    /// dependency of another for the decision, so a candidate whose
+    /// dependency only candidates passed over admit is passed over in turn
+    /// (`decision-order/a-candidate-needing-only-a-candidate-passed-over-is-passed-over`).
+    /// None is passed over unless a candidate apk would choose is left
+    /// (`refusals/a-candidate-with-a-fault-of-its-own-is-not-passed-over-for-one-apk-would-not-choose`);
+    /// where none is, the decision chooses as before and refuses for the
+    /// fault (`refusals/a-name-every-candidate-of-which-has-a-fault-of-its-own-is-refused`).
+    ///
+    /// A candidate is passed over for `name` alone, and stays open: a
+    /// decision for another name it provides may still choose it
+    /// (`refusals/a-candidate-passed-over-for-a-name-is-passed-over-for-that-name-alone`).
+    ///
+    /// Where none is passed over at first, as with almost every decision,
+    /// it costs what [`Solve::unmeetable`] does. Where one is, each
+    /// dependency of a candidate left counts the packages it admits that
+    /// are left, and each candidate passed over after counts down only the
+    /// dependencies admitting it, so the rest costs the packages the
+    /// candidates' dependencies admit, once.
+    fn faulty(
+        &mut self,
+        name: NameId,
+        candidates: &[(PackageId, Option<&'a Version>)],
+    ) -> BTreeSet<PackageId> {
+        let universe = self.universe;
+        let mut tied: Option<bool> = None;
+        let mut faulty: Vec<(PackageId, Ruling<'r>)> = Vec::new();
+        let mut passed: BTreeSet<PackageId> = BTreeSet::new();
+        for &(candidate, _) in candidates {
+            if let Some((needed, entry)) = self.unmeetable(candidate) {
+                let tied = *tied.get_or_insert_with(|| self.tied(name, candidates));
+                if tied {
+                    faulty.push((candidate, Ruling::Unmeetable(needed, entry)));
+                    passed.insert(candidate);
+                    continue;
+                }
+            }
+            if let Some((named, entry)) = self.forbids_required(name, candidate) {
+                faulty.push((candidate, Ruling::Forbids(named, entry)));
+                passed.insert(candidate);
+            }
         }
-        // Only a candidate with such a dependency is passed over; where none
-        // has one, whether the name is tied to the chain changes nothing.
-        let candidates = self.candidates(name);
-        if candidates
+        if passed.is_empty() {
+            return passed;
+        }
+        // For each dependency of each candidate left, by the candidate and
+        // the dependency's place, how many packages it admits are left; and
+        // for each name, the dependencies naming it.
+        let mut left: BTreeMap<(PackageId, usize), usize> = BTreeMap::new();
+        let mut naming: BTreeMap<NameId, Vec<(PackageId, usize)>> = BTreeMap::new();
+        for &(candidate, _) in candidates {
+            if passed.contains(&candidate) {
+                continue;
+            }
+            for (at, &(needed, entry)) in universe.package(candidate).depends.iter().enumerate() {
+                let count = universe
+                    .admitted(needed, Some(entry))
+                    .filter(|&(other, _)| {
+                        self.fate(other) != Fate::RuledOut && !passed.contains(&other)
+                    })
+                    .count();
+                left.insert((candidate, at), count);
+                naming.entry(needed).or_default().push((candidate, at));
+            }
+        }
+        let mut queue: Vec<PackageId> = Vec::new();
+        for (&(candidate, at), &count) in &left {
+            if count == 0
+                && !passed.contains(&candidate)
+                && let Some(&(needed, entry)) = universe.package(candidate).depends.get(at)
+                && *tied.get_or_insert_with(|| self.tied(name, candidates))
+            {
+                faulty.push((candidate, Ruling::Unmeetable(needed, entry)));
+                passed.insert(candidate);
+                queue.push(candidate);
+            }
+        }
+        // What each candidate passed over since leaves the others.
+        while let Some(gone) = queue.pop() {
+            for &(provided, version) in &universe.package(gone).provides {
+                let Some(dependents) = naming.get(&provided) else {
+                    continue;
+                };
+                for &(dependent, at) in dependents {
+                    if passed.contains(&dependent) {
+                        continue;
+                    }
+                    let Some(&(_, entry)) = universe.package(dependent).depends.get(at) else {
+                        continue;
+                    };
+                    if !universe.admits(Some(entry), provided, gone, version) {
+                        continue;
+                    }
+                    let Some(count) = left.get_mut(&(dependent, at)) else {
+                        continue;
+                    };
+                    *count = count.saturating_sub(1);
+                    if *count > 0 {
+                        continue;
+                    }
+                    let tied = *tied.get_or_insert_with(|| self.tied(name, candidates));
+                    if tied {
+                        faulty.push((dependent, Ruling::Unmeetable(provided, entry)));
+                        passed.insert(dependent);
+                        queue.push(dependent);
+                    }
+                }
+            }
+        }
+        let left = candidates
             .iter()
-            .all(|&(candidate, _)| self.unmeetable(candidate).is_none())
-        {
-            return;
+            .any(|&candidate| universe.choosable(candidate) && !passed.contains(&candidate.0));
+        if faulty.is_empty() || !left {
+            return BTreeSet::new();
         }
-        // The packages a candidate depends on, itself aside: the name is
-        // tied where one of them is installed for the request or the world,
-        // or is up the chain of requirements that brought it.
+        self.passed.extend(faulty);
+        passed
+    }
+
+    /// The first `!` entry of `candidate`, a candidate for `name`, on a name
+    /// required from outside `name`'s candidates that it leaves nothing apk
+    /// would choose to answer: one admitting the package installed that
+    /// answers the name, or, where none is, every candidate apk would
+    /// choose that the name has left, and one at least. A `!` entry on a
+    /// name `candidate` provides itself leaves it `candidate`
+    /// (`conflicts/a-candidate-forbidding-a-requested-name-it-provides-is-not-passed-over`).
+    fn forbids_required(
+        &self,
+        name: NameId,
+        candidate: PackageId,
+    ) -> Option<(NameId, &'r Dependency)> {
+        let universe = self.universe;
+        universe
+            .package(candidate)
+            .conflicts
+            .iter()
+            .find(|&&(named, entry)| {
+                if !self.required_beside(named, name)
+                    || universe.package(candidate).candidacy(named).is_some()
+                {
+                    return false;
+                }
+                let admits = |other: PackageId, version| {
+                    other != candidate && universe.admits(Some(entry), named, other, version)
+                };
+                if self.is_answered(named) {
+                    return universe
+                        .name(named)
+                        .providers
+                        .iter()
+                        .any(|&(other, version)| {
+                            self.fate(other) == Fate::Installed && admits(other, version)
+                        });
+                }
+                let mut left = self
+                    .candidates(named)
+                    .into_iter()
+                    .filter(|&candidate| universe.choosable(candidate))
+                    .peekable();
+                left.peek().is_some() && left.all(|(other, version)| admits(other, version))
+            })
+            .map(|&(named, entry)| (named, entry as &'r Dependency))
+    }
+
+    /// Whether a candidate for `name`'s dependency fault is tied to a
+    /// requirement from outside the name's candidates: some candidate of
+    /// `candidates`, those for `name`, the faulty one included, depends on
+    /// a name required from outside them ([`Solve::required_beside`]), on
+    /// a name a package installed for the request or the world holds, or on
+    /// a package up the chain of requirements that brought `name`
+    /// ([`Solve::up_the_chain`]), or installed, or the only candidate left,
+    /// for the request or the world.
+    fn tied(&self, name: NameId, candidates: &[(PackageId, Option<&'a Version>)]) -> bool {
+        let universe = self.universe;
+        let named = candidates.iter().any(|&(candidate, _)| {
+            universe
+                .package(candidate)
+                .depends
+                .iter()
+                .any(|&(needed, _)| self.required_beside(needed, name))
+        });
+        if named {
+            return true;
+        }
+        // The packages a candidate depends on, itself aside.
         let wanted: BTreeSet<PackageId> = candidates
             .iter()
             .flat_map(|&(candidate, _)| {
@@ -1611,19 +1801,62 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
                     .filter(move |&other| other != candidate)
             })
             .collect();
+        // The packages left the only candidate apk would choose for a name
+        // the request or the world names, as good as installed for it.
+        let certain: BTreeSet<PackageId> = self
+            .certain_for
+            .iter()
+            .filter(|&&(package, only)| {
+                self.state(only).asked
+                    && universe
+                        .choosable((package, universe.package(package).candidacy(only).flatten()))
+            })
+            .map(|&(package, _)| package)
+            .collect();
         let for_outside = |package: PackageId| {
             matches!(self.cause_of(package),
                 Some(Cause::Chosen(chosen, _)) if self.state(chosen).asked)
+                || certain.contains(&package)
         };
-        if !wanted.iter().any(|&other| for_outside(other)) && !self.up_the_chain(name, &wanted) {
-            return;
-        }
-        for (candidate, _) in candidates {
-            if let Some((needed, entry)) = self.unmeetable(candidate) {
-                self.rule_out(candidate, Ruling::Unmeetable(needed, entry));
-            }
-        }
-        self.propagate();
+        // A name a candidate depends on that a package installed for the
+        // request or the world holds ties it too, whether or not the
+        // dependency admits that package
+        // (`refusals/a-candidate-needing-a-version-of-a-name-a-requested-package-holds-is-passed-over`).
+        let held_for_outside = candidates.iter().any(|&(candidate, _)| {
+            universe
+                .package(candidate)
+                .depends
+                .iter()
+                .any(|&(needed, _)| {
+                    self.is_answered(needed)
+                        && universe.name(needed).providers.iter().any(|&(holder, _)| {
+                            self.fate(holder) == Fate::Installed && for_outside(holder)
+                        })
+                })
+        });
+        held_for_outside
+            || wanted.iter().any(|&other| for_outside(other))
+            || self.up_the_chain(name, &wanted)
+    }
+
+    /// Whether a requirement on `named` comes from outside the candidates
+    /// for `name`: from the request or the world, from a package installed
+    /// for a name rather than for its condition that is no candidate for
+    /// `name`, or from the candidates of another name.
+    fn required_beside(&self, named: NameId, name: NameId) -> bool {
+        let universe = self.universe;
+        let outside = |package: PackageId| universe.package(package).candidacy(name).is_none();
+        self.state(named)
+            .requirements
+            .iter()
+            .any(|requirement| match requirement.by {
+                Requirer::Request | Requirer::World => true,
+                Requirer::Package(package) => {
+                    outside(package) && !matches!(self.cause_of(package), Some(Cause::Condition))
+                }
+                Requirer::Candidates(other) => other != name,
+                Requirer::Sole(other, package) => other != name && outside(package),
+            })
     }
 
     /// Whether a package of `wanted` is up the chain of requirements that
@@ -1682,7 +1915,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     /// from the request or the world by another way.
     ///
     /// The walk goes up the requirements as [`Solve::up_the_chain`] does
-    /// for [`Solve::pass_over_unmeetable`], through the name each package
+    /// for [`Solve::tied`], through the name each package
     /// installed was chosen for, and stops at a package installed for its
     /// condition, whose `!` entries it collects. The two rules differ in
     /// two places: here a requirement
@@ -1924,7 +2157,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     /// `install-if/a-package-forbidding-what-completes-its-condition-is-passed-over`).
     /// A package tied to nothing its condition names refuses the request
     /// instead (`install-if/an-unmet-dependency-refuses-the-request`,
-    /// `install-if/a-conflict-with-the-request-refuses-it`). Also a
+    /// `install-if/a-conflict-with-the-request-passes-over-the-package`). Also a
     /// dependency of its own, not required already nor answered, that admits
     /// only packages holding a name a `!` entry of its condition names,
     /// whatever version the entry admits
@@ -1973,14 +2206,27 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
                         .conflicts
                         .iter()
                         .any(|&(name, entry)| installed(name, entry).any(|one| one == other))
-            })?;
-        let forbidding = candidate
-            .conflicts
-            .iter()
-            .find(|&&(name, entry)| installed(name, entry).next().is_some())
-            .copied();
-        let (name, entry) = forbidding.or_else(|| self.unmeetable(package))?;
-        Some(Ruling::Passed(name, entry, completing))
+            });
+        if let Some(completing) = completing {
+            let forbidding = candidate
+                .conflicts
+                .iter()
+                .find(|&&(name, entry)| installed(name, entry).next().is_some())
+                .copied();
+            if let Some((name, entry)) = forbidding.or_else(|| self.unmeetable(package)) {
+                return Some(Ruling::Passed(name, entry, completing));
+            }
+        }
+        // A fault of its own, tied to a requirement from outside the
+        // candidates for its name, as a candidate for a name is passed over.
+        let own = candidate.name;
+        if let Some((needed, entry)) = self.unmeetable(package)
+            && self.tied(own, &self.candidates(own))
+        {
+            return Some(Ruling::Unmeetable(needed, entry));
+        }
+        self.forbids_required(own, package)
+            .map(|(named, entry)| Ruling::Forbids(named, entry))
     }
 
     /// Installs `package`, one of the candidates, for `cause`: it holds
@@ -2095,7 +2341,7 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
                 };
                 // A dependency no package could ever meet rules nothing
                 // out, though a package installed holds its name
-                // (`refusals/a-holder-does-not-rule-out-a-dependent-nothing-could-meet`).
+                // (`refusals/a-candidate-needing-a-version-of-a-required-name-nothing-offers-is-passed-over`).
                 if !universe.admits(Some(entry), name, package, version)
                     && universe.offers(name, entry)
                 {
@@ -2267,7 +2513,8 @@ struct Notes<'s, 'u, 'a: 'r, 'r> {
     solve: &'s Solve<'u, 'a, 'r>,
     /// Each package installed: its place in the order installed, and why.
     causes: BTreeMap<PackageId, (usize, Cause)>,
-    /// Each package ruled out, and what ruled it out.
+    /// Each package ruled out, and what ruled it out; for one a decision
+    /// passed over for a fault of its own, which came first, the fault.
     rulings: BTreeMap<PackageId, Ruling<'r>>,
     /// Each package made certain, and the name it was the only candidate
     /// for.
@@ -2292,7 +2539,23 @@ impl<'s, 'u, 'a: 'r, 'r> Notes<'s, 'u, 'a, 'r> {
                 .enumerate()
                 .map(|(at, (&package, &cause))| (package, (at, cause)))
                 .collect(),
-            rulings: solve.rulings.iter().copied().collect(),
+            rulings: solve
+                .rulings
+                .iter()
+                .copied()
+                .chain(
+                    // A package passed over for a fault of its own, and not
+                    // installed for another name, was passed over before
+                    // anything ruled it out: the first fault it was passed
+                    // over for is the one kept.
+                    solve
+                        .passed
+                        .iter()
+                        .rev()
+                        .copied()
+                        .filter(|&(package, _)| solve.fate(package) != Fate::Installed),
+                )
+                .collect(),
             certain,
             steps: BTreeMap::new(),
             graph: Graph::default(),
@@ -2385,6 +2648,19 @@ impl<'s, 'u, 'a: 'r, 'r> Notes<'s, 'u, 'a, 'r> {
                 Some((step, causes))
             }
             Fate::RuledOut => {
+                let (exclusion, causes) = self.exclusion(*self.rulings.get(&package)?);
+                let step = match dropped {
+                    Some(package) => Step::Dropped { package, exclusion },
+                    None => Step::RuledOut {
+                        package: named,
+                        exclusion,
+                    },
+                };
+                Some((step, causes))
+            }
+            // A package left open that a decision passed over for a fault
+            // of its own is explained by the fault.
+            Fate::Open if self.rulings.contains_key(&package) => {
                 let (exclusion, causes) = self.exclusion(*self.rulings.get(&package)?);
                 let step = match dropped {
                     Some(package) => Step::Dropped { package, exclusion },
@@ -2555,14 +2831,33 @@ impl<'s, 'u, 'a: 'r, 'r> Notes<'s, 'u, 'a, 'r> {
                     .map(|(package, _)| Subject::Package(package))
                     .collect(),
             ),
+            // The packages ruled out or passed over the dependency could
+            // have had.
             Ruling::Unmeetable(name, entry) => (
                 Exclusion::Unmeetable(entry.clone()),
                 universe
                     .admitted(name, Some(entry))
-                    .filter(|&(package, _)| solve.fate(package) == Fate::RuledOut)
+                    .filter(|&(package, _)| {
+                        solve.fate(package) == Fate::RuledOut || self.rulings.contains_key(&package)
+                    })
                     .map(|(package, _)| Subject::Package(package))
                     .collect(),
             ),
+            // The package installed the entry forbids, or where none is, the
+            // name it leaves nothing to answer and what requires it.
+            Ruling::Forbids(name, entry) => {
+                let holder = universe
+                    .admitted(name, Some(entry))
+                    .find(|&(package, _)| solve.fate(package) == Fate::Installed)
+                    .map(|(package, _)| package);
+                (
+                    Exclusion::Forbids {
+                        entry: entry.clone(),
+                        holder: holder.map(|holder| Package::of(universe.package(holder).record)),
+                    },
+                    vec![holder.map_or(Subject::Name(name), Subject::Package)],
+                )
+            }
             // What completes the condition, then what the entry admits that
             // stands in the way: packages installed a `!` entry forbids, or
             // packages ruled out a dependency could have had.
