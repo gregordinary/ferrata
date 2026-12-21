@@ -148,7 +148,16 @@
 //!   nor to one whose condition can never hold
 //!   (`install-if/a-condition-that-never-holds-numbers-nothing`). It does
 //!   not follow the names a condition states
-//!   (`install-if/the-names-a-condition-states-number-nothing`). A name
+//!   (`install-if/the-names-a-condition-states-number-nothing`). A
+//!   candidate's own name that a package's condition names, whatever the
+//!   condition, takes its number where the walk reaches the candidate, so
+//!   a name some package carries, reached first through a name its package
+//!   provides, is decided by that place
+//!   (`install-if/a-name-a-condition-names-is-numbered-where-the-walk-reaches-its-package`,
+//!   `install-if/a-name-a-condition-names-is-numbered-where-the-walk-reaches-its-package-later`,
+//!   `reduced/gnome-apps-core-upgrades-gst-plugins-bad-over-a-root-from-v3-24`);
+//!   one no condition names takes it where the walk reaches the name
+//!   (`install-if/a-name-no-condition-names-is-numbered-where-the-walk-reaches-it`). A name
 //!   packages only provide, none of whose candidates apk would choose for
 //!   it, waits until no other name is left to decide, by which time a
 //!   package chosen for another may answer it

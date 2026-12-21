@@ -1,0 +1,86 @@
+[statement]
+As in
+`install-if/a-name-a-condition-names-is-numbered-where-the-walk-reaches-its-package`,
+but the installed `m` needs `s` before `kl`: the walk reaches `s` before
+it reaches `g` through `gp`, so `g` is decided first. It keeps the
+installed version 1, which holds `L` 1, and `s` has no candidate left
+that could be installed. apk refuses.
+
+[repository]
+P:top
+V:1
+D:m g w
+
+P:w
+V:1
+D:j2
+
+P:J
+V:2
+p:j2=2
+
+P:c-new
+V:1
+D:lib2
+p:c=1
+
+P:L
+V:2
+p:lib2=2
+
+P:g
+V:2
+p:gp=2
+
+P:g-lang
+V:2
+i:g
+
+P:s
+V:2
+D:none
+
+[installed]
+P:L
+V:1
+p:lib1=1
+
+P:g
+V:1
+D:lib1
+p:gp=1
+
+P:k
+V:1
+D:gp
+p:kl=1
+
+P:J
+V:1
+p:j1=1
+
+P:c-old
+V:1
+D:j1
+p:c=1
+
+P:s
+V:1
+D:c
+
+P:m
+V:1
+D:s kl
+
+[request]
+top
+
+[answer apk-tools 3.0.13-r0]
+| ERROR: unable to select packages:
+|   J-1:
+|     conflicts: J-2
+|     satisfies: c-old-1[j1]
+|   J-2:
+|     conflicts: J-1
+|     satisfies: w-1[j2]
+refused

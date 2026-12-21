@@ -843,7 +843,10 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     }
 
     /// Numbers `root`, and every name and turn a depth-first walk from it
-    /// reaches, following `entry` to it.
+    /// reaches, following `entry` to it. A candidate's own name that a
+    /// package's condition names is numbered where the walk reaches the
+    /// candidate, whatever the condition
+    /// (`install-if/a-name-a-condition-names-is-numbered-where-the-walk-reaches-its-package`).
     fn walk(&mut self, root: NameId, entry: &'r Dependency) {
         if self.state(root).number.is_some() {
             return;
@@ -869,6 +872,12 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
                     }
                 }
                 Edge::Own(own) => {
+                    if self.state(own).number.is_none()
+                        && !self.universe.name(own).triggers.is_empty()
+                    {
+                        let number = self.assign_number();
+                        self.state_mut(own).number = Some(number);
+                    }
                     if self.follow(own) {
                         stack.push((self.trigger_edges(own, Mode::Decisions), 0));
                     }

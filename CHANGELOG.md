@@ -178,6 +178,23 @@ and in what way.
   beside the choice, made the time before, of a name the walk reaches the
   name through, apk lets the choice answer the name still, and the
   documentation lists that difference.
+- A package's own name that an `install_if` condition names, whatever the
+  condition, takes its place in the decision order where the walk from
+  the request first reaches the package, as apk-tools 3.0.13 places it.
+  Such a name, reached first through a name its package provides, as a
+  library's soname, was decided before names apk decides first. Over
+  Alpine v3.25, every name alone, no answer changes; two refusals apk
+  shares, `pandoc-cli-pdf-extra` and `texlive-most`, are explained from
+  another decision. Over Alpine v3.25, 2,000 layered pairs, 2,000 whose
+  root is installed from v3.24, and 2,000 such pairs whose request also
+  upgrades the first name, one answer changes, to apk's: a pair upgrading
+  `gnome-apps-core` over a root from v3.24 upgrades `gst-plugins-bad` and
+  `x265-libs`, where it was refused, and every pair is then answered as
+  apk answers it. Over postmarketOS v26.06 and Alpine v3.24, every name
+  alone, no answer changes. Of 15,000 generated repositories and requests,
+  223 are answered otherwise than apk-tools 3.0.13 answers them, as
+  before; of 1,000,000 more, 27 answers change, 14 of them to apk's and 12
+  away from it.
 - A name the request or the world names takes its preliminary choice only
   where apk would choose it, so one provided only at no version without a
   priority is refused, as apk refuses it, though its one provider is the
