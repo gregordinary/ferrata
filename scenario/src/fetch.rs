@@ -106,31 +106,30 @@ pub const APK_STATIC: Pin = Pin {
     repository: "main",
     architecture: "x86_64",
     name: "apk-tools-static",
-    version: "3.0.10-r1",
-    sha256: "150e65d0105dece40576f67e03d231b885cd21abeee901d71c2f1e3bc614856e",
+    version: "3.0.11-r0",
+    sha256: "4ff4777bbf81fae583c3d1834241b4b959eb3d5afc2913e25a9758c0ecf75520",
 };
 
 /// The SHA-256 of `sbin/apk.static` in the [`APK_STATIC`] package, which
 /// the package fixes: what a fetched directory's `apk.static` is checked
 /// against before it runs ([`Layout::apk`]).
 pub const APK_STATIC_BINARY: &str =
-    "23cb0b2ab307b2c94d933f107e42f5bdce9b17d87d71cb3f795d8bc1e7d7859d";
+    "3ac2dd3d95f062ef932cd34f837a71f3640ef0b022a96f1232e67dcd9741db56";
 
-/// The keys Alpine signs its indexes and packages with, as Alpine v3.24
+/// The keys Alpine signs its indexes and packages with, as Alpine v3.25
 /// ships them, every architecture's.
 pub const KEYS: Pin = Pin {
-    release: "v3.24",
+    release: "v3.25",
     repository: "main",
     architecture: "x86_64",
     name: "alpine-keys",
     version: "2.6-r0",
-    sha256: "dd211936d544f4050924ce8aec078d24e7b1b036ae70b30bd07867349587c708",
+    sha256: "7da53029da16114e6879e074b59ef3f5a8aab42c01865b91c35f3715d3fd6afb",
 };
 
 /// The release whose repositories a sweep resolves over unless told
-/// otherwise: Alpine v3.24, until v3.25, whose apk is pinned
-/// ([`APK_STATIC`]), has its `community` repository.
-pub const RELEASE: &str = "v3.24";
+/// otherwise: Alpine v3.25, whose apk is pinned ([`APK_STATIC`]).
+pub const RELEASE: &str = "v3.25";
 
 /// The repositories a sweep resolves over unless told otherwise:
 /// [`RELEASE`]'s `main` and `community`.
@@ -612,7 +611,7 @@ mod tests {
                     .apk()
                     .unwrap()
                     .banner()
-                    .starts_with("apk-tools 3.0.10")
+                    .starts_with("apk-tools 3.0.11")
             );
         }
     }
@@ -642,7 +641,7 @@ mod tests {
     fn a_pin_names_its_file_on_the_mirror() {
         assert_eq!(
             APK_STATIC.url(),
-            "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/apk-tools-static-3.0.10-r1.apk"
+            "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/apk-tools-static-3.0.11-r0.apk"
         );
     }
 }

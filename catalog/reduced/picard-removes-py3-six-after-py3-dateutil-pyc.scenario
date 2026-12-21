@@ -41,7 +41,7 @@ D:py3-six python3~3.12
 [request]
 picard>2.13.3_git20251006-r0
 
-[answer apk-tools 3.0.10-r1]
+[answer apk-tools 3.0.11-r0]
 upgrade py3-dateutil 2.9.0-r2 2.9.0-r4
 upgrade py3-dateutil-pyc 2.9.0-r2 2.9.0-r4
 remove py3-six 1.17.0-r0

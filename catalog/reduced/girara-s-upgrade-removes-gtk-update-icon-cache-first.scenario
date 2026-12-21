@@ -34,7 +34,7 @@ D:so:libgdk-3.so.0
 [request]
 girara>0.4.5-r4
 
-[answer apk-tools 3.0.10-r1]
+[answer apk-tools 3.0.11-r0]
 upgrade girara 0.4.5-r4 2026.02.04-r0
 remove gtk+3.0 3.24.51-r0
 remove gtk-update-icon-cache 3.24.51-r0

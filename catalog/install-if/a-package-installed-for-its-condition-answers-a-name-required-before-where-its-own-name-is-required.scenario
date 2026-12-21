@@ -26,7 +26,7 @@ D:v
 b
 so:x
 
-[answer apk-tools 3.0.10-r1]
+[answer apk-tools 3.0.11-r0]
 install c 2
 install f 1
 install b 1

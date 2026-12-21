@@ -35,7 +35,7 @@ D:so:liblua-5.4.so.0 so:libreadline.so.8
 [request]
 x
 
-[answer apk-tools 3.0.10-r1]
+[answer apk-tools 3.0.11-r0]
 remove lua5.4 5.4.8-r0
 install x 1-r0
 remove readline 8.3.1-r0

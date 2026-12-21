@@ -15,5 +15,5 @@ k:65534
 [request]
 v
 
-[answer apk-tools 3.0.10-r1]
+[answer apk-tools 3.0.11-r0]
 install p1 1.0-r0

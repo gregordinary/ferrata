@@ -18,6 +18,6 @@ V:2
 [request]
 b
 
-[answer apk-tools 3.0.10-r1]
+[answer apk-tools 3.0.11-r0]
 install r 1
 install b 1

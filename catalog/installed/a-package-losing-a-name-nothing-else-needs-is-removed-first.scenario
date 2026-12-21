@@ -42,7 +42,7 @@ x
 [request]
 app
 
-[answer apk-tools 3.0.10-r1]
+[answer apk-tools 3.0.11-r0]
 remove old 1
 remove ide 1
 install a 1

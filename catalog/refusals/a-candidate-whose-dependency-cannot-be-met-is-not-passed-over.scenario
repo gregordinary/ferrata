@@ -14,7 +14,7 @@ D:missing
 [request]
 x
 
-[answer apk-tools 3.0.10-r1]
+[answer apk-tools 3.0.11-r0]
 | ERROR: unable to select packages:
 |   missing (no such package):
 |     required by: x-2.0[missing]

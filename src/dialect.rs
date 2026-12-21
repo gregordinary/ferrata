@@ -60,7 +60,7 @@ impl Dialect {
     /// ```
     /// use ferrata::{Dialect, index};
     ///
-    /// let main = "C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=\nP:apk-tools\nV:3.0.10-r1\n";
+    /// let main = "C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=\nP:apk-tools\nV:3.0.11-r0\n";
     /// let records: Vec<_> = index::read(Dialect::V3_0, main)
     ///     .map(|located| located.map(index::Located::into_record))
     ///     .collect::<Result<_, _>>()?;
@@ -109,11 +109,11 @@ impl Dialect {
     /// The apk-tools release this dialect's rules were last measured against.
     ///
     /// ```
-    /// assert_eq!(ferrata::Dialect::V3_0.measured_against(), "3.0.10");
+    /// assert_eq!(ferrata::Dialect::V3_0.measured_against(), "3.0.11");
     /// ```
     pub const fn measured_against(self) -> &'static str {
         match self {
-            Dialect::V3_0 => "3.0.10",
+            Dialect::V3_0 => "3.0.11",
         }
     }
 

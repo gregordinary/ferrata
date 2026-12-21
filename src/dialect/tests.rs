@@ -28,17 +28,17 @@ fn chosen(version: &str) -> Result<(Dialect, bool), DialectErrorKind> {
 
 #[test]
 fn the_measured_release_and_its_rebuilds_are_measured() {
-    assert_eq!(chosen("3.0.10-r0"), Ok((Dialect::V3_0, true)));
-    assert_eq!(chosen("3.0.10-r1"), Ok((Dialect::V3_0, true)));
-    assert_eq!(chosen("3.0.10"), Ok((Dialect::V3_0, true)));
+    assert_eq!(chosen("3.0.11-r0"), Ok((Dialect::V3_0, true)));
+    assert_eq!(chosen("3.0.11-r1"), Ok((Dialect::V3_0, true)));
+    assert_eq!(chosen("3.0.11"), Ok((Dialect::V3_0, true)));
 }
 
 #[test]
 fn another_release_of_the_series_is_answered_unmeasured() {
-    assert_eq!(chosen("3.0.11-r0"), Ok((Dialect::V3_0, false)));
-    assert_eq!(chosen("3.0.9-r0"), Ok((Dialect::V3_0, false)));
-    assert_eq!(chosen("3.0.10_rc1-r0"), Ok((Dialect::V3_0, false)));
-    assert_eq!(chosen("3.0.10.1-r0"), Ok((Dialect::V3_0, false)));
+    assert_eq!(chosen("3.0.12-r0"), Ok((Dialect::V3_0, false)));
+    assert_eq!(chosen("3.0.10-r1"), Ok((Dialect::V3_0, false)));
+    assert_eq!(chosen("3.0.11_rc1-r0"), Ok((Dialect::V3_0, false)));
+    assert_eq!(chosen("3.0.11.1-r0"), Ok((Dialect::V3_0, false)));
     assert_eq!(chosen("3.0-r0"), Ok((Dialect::V3_0, false)));
 }
 

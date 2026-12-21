@@ -16,10 +16,16 @@ and in what way.
 
 ### Changed
 
-- **Breaking.** `Dialect::V3_0` follows apk-tools 3.0.10, which Alpine
-  v3.25 ships, in place of 3.0.9: `Dialect::measured_against` names 3.0.10,
-  and a release shipping 3.0.9 is answered by 3.0.10's rules, its
-  `Selection::is_measured` false. A name provided at no version answers an
+- **Breaking.** `Dialect::V3_0` follows apk-tools 3.0.11, which Alpine
+  v3.23, v3.24, v3.25 and edge ship, in place of 3.0.9:
+  `Dialect::measured_against` names 3.0.11, and a release shipping 3.0.9
+  or 3.0.10 is answered by 3.0.11's rules, its `Selection::is_measured`
+  false. The rules this entry and the next describe changed in apk-tools
+  3.0.10, and 3.0.11 answers every request measured as 3.0.10 does: every
+  recorded scenario, 15,000 generated repositories and requests, and over
+  Alpine v3.25, every name alone and 6,000 layered pairs, 4,000 of them
+  over a root installed from v3.24; the entries below give their
+  measurements against 3.0.10. A name provided at no version answers an
   entry stating no version, or one whose operator admits every ordering,
   and no other: not one admitting earlier versions, in a dependency, a
   request, a condition or a `!` entry. `Dependency::admits_no_version` and

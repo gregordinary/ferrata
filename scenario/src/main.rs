@@ -61,7 +61,7 @@ scenario: the behavior catalog's tooling
   scenario fetch DIR [--arch ARCH] [--key FILE]... [--release-apk] [URL...]
       Fetch into DIR the pinned apk.static and Alpine's keys, each checked
       against its pinned SHA-256, and the index of each repository URL for
-      ARCH (x86_64), in the order given: by default, Alpine v3.24's main
+      ARCH (x86_64), in the order given: by default, Alpine v3.25's main
       and community. apk.static then loads the indexes, verifying each
       with the keys and any --key added. With --release-apk, also fetch the
       apk.static the repositories offer, where it is a later version than

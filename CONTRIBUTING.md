@@ -93,8 +93,8 @@ name from another fetched directory, an older release's repositories, and
 `--upgrade` also asks for it at a later version where one is offered.
 
 ```sh
-cargo run --release -p ferrata-scenario -- sweep work --jobs 12 -o v3.24.txt
-cargo run --release -p ferrata-scenario -- summary v3.24.txt
+cargo run --release -p ferrata-scenario -- sweep work --jobs 12 -o v3.25.txt
+cargo run --release -p ferrata-scenario -- summary v3.25.txt
 ```
 
 Each results file names the commit ferrata was built from, the apk that

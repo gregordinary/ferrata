@@ -55,7 +55,7 @@ D:zsh
 [request]
 git-zsh-completion>5.9-r6
 
-[answer apk-tools 3.0.10-r1]
+[answer apk-tools 3.0.11-r0]
 remove zsh 5.9-r6
 remove busybox-binsh 1.37.0-r30
 remove libcap2 2.78-r0
