@@ -1489,6 +1489,23 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
         let universe = self.universe;
         let mut reached: BTreeSet<Step> = BTreeSet::new();
         let mut live: BTreeSet<PackageId> = BTreeSet::new();
+        // The packages reached, by each name they provide: only a candidate
+        // for a condition entry's name answers it, so the walk looks for an
+        // answer among that name's alone.
+        let mut providing: BTreeMap<NameId, BTreeSet<PackageId>> = BTreeMap::new();
+        let add_live = |package: PackageId,
+                        live: &mut BTreeSet<PackageId>,
+                        providing: &mut BTreeMap<NameId, BTreeSet<PackageId>>|
+         -> Work<()> {
+            if live.insert(package) {
+                let provides = &universe.package(package).provides;
+                self.spend(provides.len())?;
+                for &(provided, _) in provides {
+                    providing.entry(provided).or_default().insert(package);
+                }
+            }
+            Ok(())
+        };
         let mut stack: Vec<NameId> = roots.into_iter().collect();
         let depends = |package: PackageId| -> Work<_> {
             let depends = &universe.package(package).depends;
@@ -1502,7 +1519,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                     continue;
                 }
                 if let Some(chosen) = self.taken_in(choices, name)? {
-                    live.insert(chosen);
+                    add_live(chosen, &mut live, &mut providing)?;
                     stack.extend(depends(chosen)?);
                 }
             }
@@ -1521,7 +1538,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                         continue;
                     }
                     let mut answered = false;
-                    for &other in &live {
+                    for &other in providing.get(&name).into_iter().flatten() {
                         if self.answers(other, name, entry)? {
                             answered = true;
                             break;
@@ -1534,7 +1551,7 @@ impl<'u, 'a, 'o> Choices<'u, 'a, 'o> {
                 }
                 if completed {
                     reached.insert(step);
-                    live.insert(package);
+                    add_live(package, &mut live, &mut providing)?;
                     // A name the condition names, the packages completing it
                     // answer already: the walk does not go on to it.
                     let condition = &universe.package(package).condition;
