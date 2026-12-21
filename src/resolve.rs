@@ -345,8 +345,11 @@
 //! choice for each name and for each package with a condition, in the order
 //! a second walk reaches them, one that also follows the names a condition
 //! states (`decision-order/a-name-reached-through-a-condition-is-chosen-for-there`)
-//! and takes the packages whose condition names a name in the order of
-//! their names (`install-if/conditions-a-name-completes-are-taken-in-name-order`).
+//! and takes the packages whose condition names a name in apk's table
+//! order, each at the first of the names it provides
+//! (`install-if/conditions-a-name-completes-are-walked-in-apk-s-table-order`,
+//! `install-if/conditions-a-name-completes-are-walked-in-table-order-not-name-order`,
+//! `install-if/conditions-a-name-completes-are-walked-at-the-first-name-each-provides`).
 //! A name takes the package chosen already that answers it
 //! (`decision-order/a-name-a-choice-answers-takes-that-package`), though
 //! that steers no name some package carries that the request or the world
@@ -733,6 +736,12 @@
 //!   - an earlier choice whose `!` entry forbids, through a name it
 //!     provides, the one candidate of a later name gives way
 //!     (`conflicts/a-choice-forbidding-a-later-name-s-one-candidate-through-a-provided-name-gives-way`);
+//!   - of the packages chosen that provide a name, the one chosen first
+//!     answers it, and is kept where the walk through the choices no
+//!     longer reaches the name it was chosen for
+//!     (`decision-order/a-name-takes-the-first-package-chosen-that-provides-it`),
+//!     over postmarketOS too
+//!     (`reduced/postmarketos-base-ui-plasma-over-postmarketos-takes-oo7-server-beside-kwallet`);
 //!   - where the preliminary choices do not settle, apk passes over a
 //!     candidate needing what it forbids
 //!     (`decision-order/choices-that-do-not-settle-pass-over-a-candidate-needing-what-it-forbids`),
@@ -763,7 +772,13 @@
 //!     only provide
 //!     (`decision-order/a-requested-name-keeps-its-best-candidate-beside-a-requested-provided-name`);
 //!   - a choice steered by a conflict reached through its condition
-//!     (`decision-order/a-choice-a-conflict-reached-through-its-condition-forbids-is-kept`).
+//!     (`decision-order/a-choice-a-conflict-reached-through-its-condition-forbids-is-kept`);
+//!   - a choice made where the walk for the preliminary choices goes into a
+//!     package's dependencies again, through another name the package
+//!     provides, while it walks them
+//!     (`decision-order/a-choice-made-going-into-a-package-again-through-a-name-it-provides-answers-nothing`),
+//!     over postmarketOS too
+//!     (`reduced/plasma-mobile-meta-over-postmarketos-takes-kwallet-alone-over-conditions`).
 //! - **Over an installed set.** apk keeps an installed version, and
 //!   refuses, where a chain of conditions names it and a replaced package
 //!   needed it

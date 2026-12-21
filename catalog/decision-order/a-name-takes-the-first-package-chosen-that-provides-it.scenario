@@ -1,0 +1,46 @@
+[statement]
+Of the packages chosen that provide a name, apk takes the one chosen
+first, and keeps it where the walk through the choices no longer reaches
+the name it was chosen for. `a`'s condition names `o7`, then `w`: the
+walk for the preliminary choices reaches the name `o7` before `W`, which
+only `kw` provides, and `kw` provides `S` at no version without a
+priority. `S`, which `s` needs and which is decided before `W`, takes
+`o7`, though nothing needs `o7` itself; with the condition naming `w`
+first, apk installs `kw` alone. Observed.
+
+[repository]
+P:top
+V:1
+D:a s w
+
+P:a
+V:1
+i:o7 w
+
+P:w
+V:1
+D:W
+
+P:kw
+V:1
+p:S W=1
+
+P:o7
+V:1
+k:40
+p:S
+
+P:s
+V:1
+D:S
+
+[request]
+top
+
+[answer apk-tools 3.0.13-r0]
+install a 1
+install o7 1
+install s 1
+install kw 1
+install w 1
+install top 1

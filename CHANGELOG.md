@@ -137,6 +137,24 @@ and in what way.
   repositories and requests, 228 are answered otherwise than apk-tools
   3.0.13 answers them, as before; of 1,000,000 more, 25 answers change,
   23 of them to apk's and none away from it.
+- The walk for the preliminary choices takes the packages whose
+  `install_if` condition names a name in the order apk-tools 3.0.13's
+  table of names holds the names they provide, each package at the first
+  of its names there, in place of the order of their own names. Over
+  Alpine v3.25, every name alone, 31 answers change, all to apk's: the
+  KDE packages needing both `dbus:org.freedesktop.Secrets` and
+  `so:libKF6Wallet.so.6` install `gnome-keyring` beside `kwallet`, where
+  `kwallet` answered both, and every name is then answered as apk
+  answers it. Over Alpine v3.25, 2,000 layered pairs, 2,000 whose root is
+  installed from v3.24, and 2,000 such pairs whose request also upgrades
+  the first name, nine answers change, all to apk's. Over postmarketOS
+  v26.06 and Alpine v3.24, every name alone, 27 answers change, 25 of
+  them to apk's and two away from it, `plasma-mobile-meta` and
+  `postmarketos-base-ui-plasma`, which the `resolve` module's
+  documentation lists. Of 15,000 generated repositories and requests,
+  228 are answered otherwise than apk-tools 3.0.13 answers them, as
+  before; of 1,000,000 more, 24 answers change, 8 of them to apk's and 4
+  away from it.
 - A name the request or the world names takes its preliminary choice only
   where apk would choose it, so one provided only at no version without a
   priority is refused, as apk refuses it, though its one provider is the

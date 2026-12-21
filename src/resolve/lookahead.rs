@@ -5,7 +5,9 @@
 //! get a preliminary choice, in the order it reaches them. That walk goes
 //! through every candidate's dependencies and the names its condition
 //! states, and to every package whose condition names a name reached
-//! (`decision-order/a-name-reached-through-a-condition-is-chosen-for-there`).
+//! (`decision-order/a-name-reached-through-a-condition-is-chosen-for-there`),
+//! each at the first, in apk's table of names, of the names it provides
+//! (`install-if/conditions-a-name-completes-are-walked-in-apk-s-table-order`).
 //!
 //! - **A name** takes the package chosen already that provides it, where
 //!   one does (`decision-order/a-name-a-choice-answers-takes-that-package`),

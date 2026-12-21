@@ -1,0 +1,54 @@
+[statement]
+Each version of a package whose condition names a name has its own place
+in the walk for the preliminary choices, at the first of the names it
+provides: `r` 2, which needs `X`, is listed first, but `r` 1, which needs
+`Y`, provides `zz5`, which the table holds before `r`. The walk takes
+`r` 1 first, `lo` is chosen for `Y`, and answers `X`; `hi` is not
+installed. Contrast
+`versions-of-a-package-whose-condition-names-a-name-are-walked-in-the-order-listed`.
+
+[repository]
+P:top
+V:1
+D:n w v
+
+P:n
+V:1
+
+P:r
+V:2
+i:n zz
+D:X
+
+P:r
+V:1
+i:n zz
+D:Y
+p:zz5=1
+
+P:hi
+V:1
+k:100
+p:X
+
+P:lo
+V:1
+p:X Y=1
+
+P:w
+V:1
+D:X
+
+P:v
+V:1
+D:Y
+
+[request]
+top
+
+[answer apk-tools 3.0.13-r0]
+install n 1
+install lo 1
+install w 1
+install v 1
+install top 1

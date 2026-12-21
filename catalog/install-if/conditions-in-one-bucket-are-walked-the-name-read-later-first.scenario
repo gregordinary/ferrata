@@ -1,0 +1,53 @@
+[statement]
+Where the table holds two conditions' names in one bucket, the walk for the
+preliminary choices takes the name apk read later first
+(`install-order/packages-one-placement-triggers-in-apk-s-table-order`):
+`ka` and `kb2304` share a bucket, and `ka` is read first, so `kb2304`,
+which needs `X`, comes first. `hi` is chosen for `X` before `Y` is reached,
+and is installed.
+
+[repository]
+P:top
+V:1
+D:n w v
+
+P:n
+V:1
+
+P:ka
+V:1
+i:n zz
+D:Y
+
+P:kb2304
+V:1
+i:n zz
+D:X
+
+P:hi
+V:1
+k:100
+p:X
+
+P:lo
+V:1
+p:X Y=1
+
+P:w
+V:1
+D:X
+
+P:v
+V:1
+D:Y
+
+[request]
+top
+
+[answer apk-tools 3.0.13-r0]
+install n 1
+install hi 1
+install w 1
+install lo 1
+install v 1
+install top 1

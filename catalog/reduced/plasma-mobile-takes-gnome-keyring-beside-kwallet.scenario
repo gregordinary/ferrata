@@ -1,0 +1,151 @@
+[statement]
+Reduced from Alpine v3.25 (`main` and `community`, 2026-12-07), asked
+for `plasma-mobile`. `qtkeychain`, needed through `plasma-nm`, needs
+`dbus:org.freedesktop.Secrets`, which `gnome-keyring`, of priority 100,
+and `kwallet` provide at no version; `plasma-workspace` and `knights` need
+`so:libKF6Wallet.so.6`, which only `kwallet` provides. Through
+`iso-codes-lang`, the walk for the preliminary choices reaches the
+packages whose condition names `lang`, and takes `plasma-workspace-lang`
+before `knights-lang`, in the order apk's table of names holds them
+(`install-if/conditions-a-name-completes-are-walked-in-apk-s-table-order`).
+Through `plasma-workspace`, `xdg-desktop-portal-gtk` and the conditions
+naming `systemd` and `udev`, it reaches `plasma-nm`, and so the secrets
+name, before `so:libKF6Wallet.so.6`, and apk installs `gnome-keyring`
+beside `kwallet`. Without any one of the packages whose condition names
+`systemd` or `udev`, or `plasma-bigscreen`, it reaches
+`so:libKF6Wallet.so.6` first, and installs `kwallet` alone.
+
+[repository]
+C:Q1eVOuNC46PE2BarN65OW7EsOBxuE=
+P:iso-codes-lang
+V:4.20.1-r0
+A:x86_64
+i:lang
+
+[repository]
+C:Q1SPNmReG/qjeEirq6+WkQ0BVcooA=
+P:gnome-keyring
+V:51.1-r0
+A:x86_64
+k:100
+p:dbus:org.freedesktop.Secrets
+
+C:Q1UcISRT3yWG0yz4/yR+wyxzMSjgs=
+P:ki18n
+V:6.32.0-r0
+A:x86_64
+D:iso-codes-lang
+p:so:libKF6I18n.so.6=6.32.0
+
+C:Q1AYT2Zn2dHNp68MEqt7ptvDvOFIk=
+P:knights
+V:26.08.3-r0
+A:x86_64
+D:so:libKF6Wallet.so.6
+
+C:Q1S++OeIb87hECI8dOuQ1yPDBxeks=
+P:knights-lang
+V:26.08.3-r0
+A:x86_64
+i:knights=26.08.3-r0 lang
+
+C:Q1hUA4IJFzdBrAYkzdOGyNRGDRkGU=
+P:kservice
+V:6.32.0-r0
+A:x86_64
+D:so:libKF6I18n.so.6
+p:so:libKF6Service.so.6=6.32.0
+
+C:Q1asWlC5MlPeKtjDWr5qK1mQmdQSI=
+P:kwallet
+V:6.32.0-r0
+A:x86_64
+p:dbus:org.freedesktop.Secrets so:libKF6Wallet.so.6=6.32.0
+
+C:Q1lg7EFKMJAgQUYsPGd4b++Z7rTSc=
+P:openrazer-systemd
+V:3.12.5-r0
+A:x86_64
+i:systemd openrazer=3.12.5-r0
+
+C:Q1dExKZv5JxLxQsu5JOQXXPxS14pM=
+P:openrazer-udev
+V:3.12.5-r0
+A:x86_64
+i:udev openrazer=3.12.5-r0
+
+C:Q1ujNc6YqmHbwfIPemdAbSFw+p1Bs=
+P:plasma-bigscreen
+V:6.8.4-r0
+A:x86_64
+D:plasma-nm
+
+C:Q1eocUMUlhgE0rK57zTMe1+tzwKrE=
+P:plasma-bigscreen-udev
+V:6.8.4-r0
+A:x86_64
+i:udev plasma-bigscreen=6.8.4-r0
+
+C:Q18lI6CBR+sQBDJ/EyO3llyxKOa9c=
+P:plasma-mobile
+V:6.8.4-r0
+A:x86_64
+D:plasma-nano plasma-nm plasma-workspace
+
+C:Q1ZxNFamGKHjzLxvh3z7bsrtXUWMk=
+P:plasma-nano
+V:6.8.4-r0
+A:x86_64
+D:so:libKF6Service.so.6
+
+C:Q1azHDFgkHBYpkjjk3OSUpgmw+ts4=
+P:plasma-nm
+V:6.8.4-r0
+A:x86_64
+D:so:libqt6keychain.so.1
+
+C:Q1CKyYqnqOKZgNTesVoa/JPJUJL6Q=
+P:plasma-workspace
+V:6.8.4-r0
+A:x86_64
+D:xdg-desktop-portal-gtk so:libKF6Wallet.so.6
+
+C:Q1N7Uu+4nmNq4cI/rPySteln+95rk=
+P:plasma-workspace-lang
+V:6.8.4-r0
+A:x86_64
+i:plasma-workspace=6.8.4-r0 lang
+
+C:Q1DbMDqQJ8PVgv1lKl7ugKr3GYlE0=
+P:qtkeychain
+V:0.16.0-r1
+A:x86_64
+D:dbus:org.freedesktop.Secrets
+p:so:libqt6keychain.so.1=0.16.0
+
+C:Q1wePePR9ew1gEXzDoxQ8PNBtKwDE=
+P:xdg-desktop-portal-gtk
+V:1.15.3-r2
+A:x86_64
+
+C:Q1tzF/d8M0+XW5vkZOJBZGOpUDXWk=
+P:xdg-desktop-portal-gtk-systemd
+V:1.15.3-r2
+A:x86_64
+i:systemd xdg-desktop-portal-gtk=1.15.3-r2
+
+[request]
+plasma-mobile
+
+[answer apk-tools 3.0.13-r0]
+install iso-codes-lang 4.20.1-r0
+install ki18n 6.32.0-r0
+install kservice 6.32.0-r0
+install plasma-nano 6.8.4-r0
+install gnome-keyring 51.1-r0
+install qtkeychain 0.16.0-r1
+install plasma-nm 6.8.4-r0
+install xdg-desktop-portal-gtk 1.15.3-r2
+install kwallet 6.32.0-r0
+install plasma-workspace 6.8.4-r0
+install plasma-mobile 6.8.4-r0

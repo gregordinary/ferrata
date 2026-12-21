@@ -6,7 +6,8 @@
 //!
 //! - **Preliminary choices** come first. They are made in the order of a
 //!   walk from the request that follows the names a candidate's condition
-//!   states, whatever version an entry states, and every trigger (see the
+//!   states, whatever version an entry states, and every trigger, each at
+//!   the first, in apk's table of names, of the names it provides (see the
 //!   `lookahead` module).
 //! - **Numbering.** Before anything is decided, a depth-first walk from the
 //!   request numbers every name it reaches, through every candidate of each
@@ -980,8 +981,16 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
     /// decision order, each the preliminary choices chose, in the order
     /// added (`install-if/a-condition-the-choices-do-not-complete-numbers-nothing`,
     /// `install-if/a-condition-that-never-holds-numbers-nothing`); for the
-    /// preliminary choices, every one, in the order of their names
-    /// (`install-if/conditions-a-name-completes-are-taken-in-name-order`).
+    /// preliminary choices, every one, each at the first, in apk's table of
+    /// names, of the names it provides
+    /// (`install-if/conditions-a-name-completes-are-walked-in-apk-s-table-order`,
+    /// `install-if/conditions-a-name-completes-are-walked-in-table-order-not-name-order`,
+    /// `install-if/conditions-a-name-completes-are-walked-in-table-order-not-the-reverse-of-the-listed-order`,
+    /// `install-if/conditions-in-one-bucket-are-walked-the-name-read-later-first`,
+    /// `install-if/conditions-a-name-completes-are-walked-at-the-first-name-each-provides`,
+    /// `install-if/a-version-providing-a-name-the-table-holds-first-is-walked-first`),
+    /// and those at one place in the order added
+    /// (`install-if/versions-of-a-package-whose-condition-names-a-name-are-walked-in-the-order-listed`).
     fn trigger_edges(&self, name: NameId, mode: Mode) -> Vec<Edge<'r>> {
         let universe = self.universe;
         let triggers = universe.name(name).triggers.iter().copied();
@@ -992,7 +1001,15 @@ impl<'u, 'a: 'r, 'r> Solve<'u, 'a, 'r> {
             Mode::Choices => triggers.collect(),
         };
         if mode == Mode::Choices {
-            triggers.sort_by_key(|&trigger| (universe.package(trigger).record.name(), trigger));
+            triggers.sort_by_cached_key(|&trigger| {
+                let first = universe
+                    .package(trigger)
+                    .provides
+                    .iter()
+                    .map(|&(provided, _)| universe.position(universe.name(provided).text))
+                    .min();
+                (first, trigger)
+            });
         }
         triggers.into_iter().map(Edge::Turn).collect()
     }

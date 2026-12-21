@@ -1,0 +1,43 @@
+[statement]
+Observed; the rule is not yet known in full. `p`, reached for `A`, needs
+`X` and then `W`; `x`, the one candidate for `X`, needs `B`, which `p`
+provides too, and then `S`. apk takes `g`, the best candidate for `S`, and
+installs `w`, the one candidate for `W`, beside it. The walk for the
+preliminary choices goes into `p`'s dependencies again through `B`,
+before `S`, and `w`, chosen for `W` there, answers `S`. Where a package
+is reached again through a name its own dependency names, apk does go
+into its dependencies again.
+
+[repository]
+P:top
+V:1
+D:A
+
+P:p
+V:1
+D:X W
+p:A=1 B=1
+
+P:x
+V:1
+D:B S
+p:X=1
+
+P:g
+V:1
+k:100
+p:S
+
+P:w
+V:1
+p:S W=1
+
+[request]
+top
+
+[answer apk-tools 3.0.13-r0]
+install g 1
+install x 1
+install w 1
+install p 1
+install top 1

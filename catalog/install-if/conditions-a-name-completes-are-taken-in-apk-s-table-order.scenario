@@ -1,7 +1,7 @@
 [statement]
-As `conditions-a-name-completes-are-taken-in-name-order`, with conditions
-that hold once `n` is installed, and `qb` in place of `rb`: apk installs
-`ra`, which its name table holds before `qb`
+As `conditions-a-name-completes-are-walked-in-apk-s-table-order`, with
+conditions that hold once `n` is installed, and `qb` in place of `rb`: apk
+installs `ra`, which its name table holds before `qb`
 (`install-order/packages-one-placement-triggers-in-apk-s-table-order`),
 and with it `lo`, the one candidate for its dependency `Y`; `lo` answers
 `X`, which `qb` needs, and `hi` is not installed.

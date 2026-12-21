@@ -1,0 +1,249 @@
+[statement]
+Reduced from postmarketOS v26.06 over Alpine v3.24 (`main` and
+`community`, 2026-11-20), asked for `plasma-mobile-meta`; the records it
+keeps are all Alpine's. `gnome-online-accounts`, reached through
+`bluedevil`, `obexd-enhanced` and `evolution-data-server`, needs
+`dbus:org.freedesktop.Secrets`, which `kwallet`, and `oo7-server` of
+priority 40, provide at no version; `plasma-workspace` and `libksane` need
+`so:libKF6Wallet.so.6`, which only `kwallet` provides. apk installs
+`kwallet` alone. The walk for the preliminary choices takes
+`powerdevil-lang` before `libksane-lang`, and reaches `so:libkrdb.so`,
+which `plasma-workspace` provides, while it walks `plasma-workspace`'s
+first dependency; it goes into `plasma-workspace`'s dependencies again
+there, and reaches the secrets name through `kwin`, `elogind` and the
+conditions naming `bash-completion` and `pyc` before
+`so:libKF6Wallet.so.6`. Observed, the shape of
+`decision-order/a-choice-made-going-into-a-package-again-through-a-name-it-provides-answers-nothing`.
+
+[repository]
+
+[repository]
+C:Q1d85HfZb/hX7NmmE7YDJlvl/0NRE=
+P:cups-libs
+V:2.4.19-r1
+A:x86_64
+D:so:libgnutls.so.30
+p:so:libcups.so.2=2
+
+C:Q1LlmgQmQScE3Gys8JSQpWkbAelsw=
+P:gnutls
+V:3.8.14-r0
+A:x86_64
+D:so:libp11-kit.so.0
+p:so:libgnutls.so.30=30.43.0
+
+C:Q1Dm6psMHtyXCs29Dqzpj3jAkGXKI=
+P:iso-codes-lang
+V:4.20.1-r0
+A:x86_64
+i:lang
+
+C:Q1LnVzyqXTfa2bTyKUwAVGF6UIN8Q=
+P:p11-kit
+V:0.26.2-r0
+A:x86_64
+p:so:libp11-kit.so.0=0.4.8
+
+C:Q16hL2lvTgHx3PtA3EtzIGkXpth+Y=
+P:p11-kit-zsh-completion
+V:0.26.2-r0
+A:x86_64
+i:p11-kit=0.26.2-r0 zsh
+
+[repository]
+C:Q1L0DHTUadrWGIP3PRSOLwqJ1QrRM=
+P:bluedevil
+V:6.6.6-r0
+A:x86_64
+D:obexd
+
+C:Q1FBO/zxxIWqyMK1805Shphbjic58=
+P:buku-bash-completion
+V:5.1-r0
+A:x86_64
+i:buku=5.1-r0 bash-completion
+
+C:Q1NZQBb9d/a7IBf3ycFZWL0xDFKeQ=
+P:buku-pyc
+V:5.1-r0
+A:x86_64
+i:buku=5.1-r0 pyc
+
+C:Q1dFmZJkXTIjES7+Cob6ruXRjLvVk=
+P:elogind
+V:255.24-r0
+A:x86_64
+
+C:Q1kgIi+/4j75jgUekqJJR83OEiaqs=
+P:elogind-bash-completion
+V:255.24-r0
+A:x86_64
+i:elogind=255.24-r0 bash-completion
+
+C:Q1hYe9lQ13ceqgLcL4tElAzhhVo3w=
+P:evolution-data-server
+V:3.60.2-r2
+A:x86_64
+D:so:libgdk-3.so.0 so:libgoa-1.0.so.0
+p:so:libedataserver-1.2.so.27=27.0.0
+
+C:Q14/yzoAw27sXI7LeQO4K5RFWHCeI=
+P:gnome-music
+V:49.1-r2
+A:x86_64
+D:gnome-online-accounts
+
+C:Q1XQLCLBklfD79Hnlvl4cVQR1xHwI=
+P:gnome-music-pyc
+V:49.1-r2
+A:x86_64
+i:gnome-music=49.1-r2 pyc
+
+C:Q1z4CBCGubyhqfaFEvhWLQ590QpeQ=
+P:gnome-online-accounts
+V:3.58.1-r0
+A:x86_64
+D:dbus:org.freedesktop.Secrets
+p:so:libgoa-1.0.so.0=0.0.0
+
+C:Q1KDNWlV5ar9S6bu3Dz5W1G4Auyo4=
+P:gtk+3.0
+V:3.24.52-r0
+A:x86_64
+D:so:libcups.so.2
+p:so:libgdk-3.so.0=0.2420.32
+
+C:Q1oe9sj5dVz0W80DhJb4ikFQu5NqM=
+P:ki18n
+V:6.26.0-r0
+A:x86_64
+D:iso-codes-lang
+p:so:libKF6I18n.so.6=6.26.0
+
+C:Q1cZNwROTMG8REj/dRcQYW/DHtuz8=
+P:kiconthemes
+V:6.26.0-r0
+A:x86_64
+D:so:libKF6I18n.so.6
+p:so:libKF6IconThemes.so.6=6.26.0
+
+C:Q14eTDbYPv0Jja+cTHU2Qfxm9xlWg=
+P:kirigami
+V:6.26.0-r0
+A:x86_64
+
+C:Q1t91bnWw30I3fnCoVT/ck2EzFTwg=
+P:kscreenlocker
+V:6.6.6-r0
+A:x86_64
+D:elogind
+p:so:libKScreenLocker.so.6=6.6.6
+
+C:Q1f2/OH80Gug9JSVd1J4XLWT3r7XQ=
+P:kwallet
+V:6.26.0-r0
+A:x86_64
+p:dbus:org.freedesktop.Secrets so:libKF6Wallet.so.6=6.26.0
+
+C:Q1KrBNfaasCWIGecQSbs3ijqiHkj4=
+P:kwin
+V:6.6.6-r0
+A:x86_64
+D:so:libKScreenLocker.so.6
+
+C:Q1xDL+LXYii10BIDNuRcC3HeKmDcA=
+P:libksane
+V:26.04.2-r0
+A:x86_64
+D:so:libKF6Wallet.so.6
+
+C:Q11EecXckRMeb/jn2GZNYaRfA1YKA=
+P:libksane-lang
+V:26.04.2-r0
+A:x86_64
+i:libksane=26.04.2-r0 lang
+
+C:Q1aoZtXl3I2zUK6APnEzyWaY2CBTU=
+P:obexd-enhanced
+V:5.86-r1
+A:x86_64
+D:so:libedataserver-1.2.so.27
+p:obexd=5.86-r1
+
+C:Q1mJJ+ARRXIn3BqxKex6CMzSDx91w=
+P:oo7-server
+V:0.6.0-r4
+A:x86_64
+k:40
+p:dbus:org.freedesktop.Secrets
+
+C:Q1rh9K+UesIF89yruyLl2uJs14GpY=
+P:plasma-mobile-meta
+V:6.6.6-r0
+A:x86_64
+D:bluedevil powerdevil
+
+C:Q1fkJNY9ImjF2Aq/PManeefFPI/jw=
+P:plasma-workspace
+V:6.6.6-r0
+A:x86_64
+D:kirigami kwin so:libKF6Wallet.so.6
+p:so:libkrdb.so=0
+
+C:Q1AW10EpeChRfu26ZsfU7CFjYG7R0=
+P:plasma-workspace-libs
+V:6.6.6-r0
+A:x86_64
+D:so:libkrdb.so
+p:so:libkworkspace6.so.6=6.6.6
+
+C:Q1f4sC0zl2/ZIpZrNdtuKaEXPLjrU=
+P:plasma-workspace-zsh-completion
+V:6.6.6-r0
+A:x86_64
+i:plasma-workspace=6.6.6-r0 zsh
+
+C:Q1K+sjSU/PIwD/dGDzHFMPW7bQgDM=
+P:powerdevil
+V:6.6.6-r0
+A:x86_64
+D:so:libkworkspace6.so.6
+
+C:Q1iExLl58521MRHfvAWP/NqWBeURA=
+P:powerdevil-lang
+V:6.6.6-r0
+A:x86_64
+i:powerdevil=6.6.6-r0 lang
+
+C:Q195Xj7qSs2jgxTe2hDT1w7oYXiNk=
+P:qqc2-desktop-style
+V:6.26.0-r0
+A:x86_64
+D:so:libKF6IconThemes.so.6
+i:kirigami
+
+[request]
+plasma-mobile-meta
+
+[answer apk-tools 3.0.13-r0]
+install p11-kit 0.26.2-r0
+install gnutls 3.8.14-r0
+install cups-libs 2.4.19-r1
+install gtk+3.0 3.24.52-r0
+install kwallet 6.26.0-r0
+install gnome-online-accounts 3.58.1-r0
+install evolution-data-server 3.60.2-r2
+install obexd-enhanced 5.86-r1
+install bluedevil 6.6.6-r0
+install kirigami 6.26.0-r0
+install iso-codes-lang 4.20.1-r0
+install ki18n 6.26.0-r0
+install kiconthemes 6.26.0-r0
+install qqc2-desktop-style 6.26.0-r0
+install elogind 255.24-r0
+install kscreenlocker 6.6.6-r0
+install kwin 6.6.6-r0
+install plasma-workspace 6.6.6-r0
+install plasma-workspace-libs 6.6.6-r0
+install powerdevil 6.6.6-r0
+install plasma-mobile-meta 6.6.6-r0

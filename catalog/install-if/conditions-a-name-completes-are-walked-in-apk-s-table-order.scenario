@@ -1,8 +1,9 @@
 [statement]
-Where several conditions name one name, the preliminary choices take their
-packages in the order of their names, not the order the repository lists
-them. `rb` is listed before `ra`, but `ra`, whose dependency `Y` has `lo`
-alone, comes first: `lo` is chosen for `Y` before `X` is reached, and
+Where several conditions name one name, the walk for the preliminary
+choices takes their packages in the order apk's table of names holds their
+names, not the order the repository lists them. `rb` is listed before
+`ra`, but the table holds `ra` first, and `ra`, whose dependency `Y` has
+`lo` alone, comes first: `lo` is chosen for `Y` before `X` is reached, and
 answers `X`, which `top` states first, so `hi` is not installed. Neither
 condition ever holds.
 

@@ -1,0 +1,55 @@
+[statement]
+A package whose condition names a name has its place in the walk for the
+preliminary choices at the first, in apk's table, of the names it
+provides, not at its own name alone: as
+`conditions-a-name-completes-are-walked-in-table-order-not-name-order`,
+with `qb` providing `zz5`, which the table holds before `ra`. The walk
+takes `qb` first, `hi` is chosen for `X` before `Y` is reached, and is
+installed.
+
+[repository]
+P:top
+V:1
+D:n w v
+
+P:n
+V:1
+
+P:qb
+V:1
+i:n zz
+D:X
+p:zz5=1
+
+P:ra
+V:1
+i:n zz
+D:Y
+
+P:hi
+V:1
+k:100
+p:X
+
+P:lo
+V:1
+p:X Y=1
+
+P:w
+V:1
+D:X
+
+P:v
+V:1
+D:Y
+
+[request]
+top
+
+[answer apk-tools 3.0.13-r0]
+install n 1
+install hi 1
+install w 1
+install lo 1
+install v 1
+install top 1

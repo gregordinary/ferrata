@@ -1,0 +1,50 @@
+[statement]
+The walk for the preliminary choices takes two versions of one package
+whose condition names a name in the order the repository lists them:
+`r` 2, which needs `Y`, is listed before `r` 1, which needs `X`, so `lo` is
+chosen for `Y` first, and answers `X`; `hi` is not installed.
+
+[repository]
+P:top
+V:1
+D:n w v
+
+P:n
+V:1
+
+P:r
+V:2
+i:n zz
+D:Y
+
+P:r
+V:1
+i:n zz
+D:X
+
+P:hi
+V:1
+k:100
+p:X
+
+P:lo
+V:1
+p:X Y=1
+
+P:w
+V:1
+D:X
+
+P:v
+V:1
+D:Y
+
+[request]
+top
+
+[answer apk-tools 3.0.13-r0]
+install n 1
+install lo 1
+install w 1
+install v 1
+install top 1
