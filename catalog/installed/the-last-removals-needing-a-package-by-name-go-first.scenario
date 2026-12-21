@@ -1,0 +1,44 @@
+[statement]
+Of the removals left for last waiting on one, those naming it by its own
+name go before those needing it through a name it provides, whatever the
+table of names says: `l` waits on `b`, which needs it by name, and `a`,
+through `so:l`; `a`'s names come first in the table and in the database.
+apk removes `b`, then `a`, then `l`.
+
+[repository]
+P:n
+V:2
+
+[installed]
+P:l
+V:1
+p:so:l=1
+
+P:a
+V:1
+D:so:l
+p:pc:a=1
+
+P:b
+V:1
+D:l
+p:pc:b=1
+
+P:a2
+V:1
+D:pc:a
+
+P:b2
+V:1
+D:pc:b
+
+[request]
+n
+
+[answer apk-tools 3.0.10-r1]
+remove a2 1
+remove b2 1
+install n 2
+remove b 1
+remove a 1
+remove l 1

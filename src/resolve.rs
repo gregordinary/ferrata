@@ -451,19 +451,31 @@
 //!   and otherwise last, as do removals that wait on each other
 //!   (`installed/a-package-needed-through-a-name-it-provides-at-a-version-is-removed-last`,
 //!   `installed/removals-in-a-cycle-come-last`): in the order of the
-//!   database, each after the removals waiting on it, taken in the order of
-//!   the table of names
-//!   (`installed/the-last-removals-go-in-the-order-of-apk-s-table-of-names`),
-//!   and followed by those it frees, the one the database lists last first
-//!   (`installed/the-last-removals-a-removal-frees-go-the-one-given-last-first`).
+//!   database, each after the removals waiting on it, taken by the name
+//!   each needs it through, its own name first and then those it provides,
+//!   in the order it states them
+//!   (`installed/the-last-removals-needing-a-package-by-name-go-first`,
+//!   `installed/the-last-removals-go-by-the-name-they-need-a-package-through`),
+//!   and those through one name in the order of the table of names
+//!   (`installed/the-last-removals-go-in-the-order-of-apk-s-table-of-names`);
+//!   each is followed by those it frees, as any removal is, but for those
+//!   the walk is still on, which go after it
+//!   (`installed/the-last-removals-a-removal-frees-go-in-the-order-stated`,
+//!   `installed/the-last-removals-a-removal-frees-go-depth-first`,
+//!   `installed/the-last-removal-the-walk-begins-from-goes-after-what-it-waited-on-frees`).
 //!   Where a package states two entries an installed package answers, the
 //!   last says how it is needed
 //!   (`installed/a-package-needed-by-name-and-through-a-provided-name-is-removed-last`,
-//!   `installed/a-package-needed-last-by-name-follows`). A package replaced
-//!   holds up no removal of a provider at no version, nor of one whose name
-//!   another provides now
+//!   `installed/a-package-needed-last-by-name-follows`), and the last of its
+//!   dependencies naming it by its own name says where
+//!   (`installed/a-package-named-twice-is-needed-where-it-is-named-last`,
+//!   `installed/a-package-named-through-a-provided-name-is-needed-where-its-own-name-is`).
+//!   A package replaced holds up no removal of a provider at no version,
+//!   nor of one whose name another provides now, nor of one its condition
+//!   names
 //!   (`installed/a-provider-at-no-version-is-removed-before-a-replacement-of-what-needed-it`,
-//!   `installed/a-provider-replaced-for-a-package-replaced-is-removed-first`).
+//!   `installed/a-provider-replaced-for-a-package-replaced-is-removed-first`,
+//!   `installed/a-package-a-replaced-package-s-condition-names-is-removed-first`).
 //!   A removal whose package provides a name a package the resolution
 //!   brings provides too, in any form, goes, at the latest, just before the
 //!   walk that places that package
@@ -481,7 +493,9 @@
 //!   `installed/a-package-whose-own-name-another-takes-is-removed-at-its-turn`,
 //!   `installed/a-package-a-provider-at-no-version-displaces-is-removed-at-its-turn`),
 //!   though it still follows a removal that frees it
-//!   (`installed/a-displaced-package-still-follows-a-removal-that-frees-it`).
+//!   (`installed/a-displaced-package-still-follows-a-removal-that-frees-it`),
+//!   unless it is held back, in which case it waits for the walk
+//!   (`installed/a-displaced-package-held-back-does-not-follow-a-removal`).
 //!   Where the walk follows a `!` entry, of the request, the world or a
 //!   package it walks, a removal still to come carrying or providing its
 //!   name, at whatever version, goes there, after the removals waiting on

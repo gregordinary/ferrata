@@ -1,0 +1,29 @@
+[statement]
+A dependency on a name a package provides at no version does not say
+where it is needed; its own name does: `x` needs `p`, which `a`
+provides, then `b`, then `a`. apk removes `x`, then `b`, then `a`.
+
+[repository]
+P:n
+V:2
+
+[installed]
+P:a
+V:1
+p:p
+
+P:b
+V:1
+
+P:x
+V:1
+D:p b a
+
+[request]
+n
+
+[answer apk-tools 3.0.10-r1]
+remove x 1
+remove b 1
+remove a 1
+install n 2

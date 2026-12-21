@@ -1,0 +1,110 @@
+[statement]
+Reduced from a layered request over Alpine v3.24 (`main` and
+`community`, 2026-11-11): `messagelib-dev`'s closure from v3.23
+installed and asked at a later version. Nothing installed is in the
+world. `qgpgme` takes `so:libqgpgmeqt6.so.15` from `qgpgme6`, which the
+kept `libkleo` needs, so `qgpgme6` is held back for the walk placing
+`qgpgme`: apk removes it there, after the upgrades of `kwallet` and
+`kwallet-dev`, though `gpgme-dev`, removed first, needed it by name
+(`installed/a-displaced-package-held-back-does-not-follow-a-removal`).
+
+[repository]
+
+[repository]
+C:Q1W2NjAVoeFmxTkNXOSrzQi+mfv/k=
+P:gpgmepp
+V:2.0.0-r0
+A:x86_64
+p:so:libgpgmepp.so.7=7.0.0
+
+C:Q1f2/OH80Gug9JSVd1J4XLWT3r7XQ=
+P:kwallet
+V:6.26.0-r0
+A:x86_64
+
+C:Q1zsVVFmvC8kQqm+hIwcjKJFYFBh0=
+P:kwallet-dev
+V:6.26.0-r0
+A:x86_64
+D:kwallet=6.26.0-r0
+
+C:Q15miknGmPVjosQM7+GGJQSOSBUDY=
+P:messagelib-dev
+V:26.04.2-r0
+A:x86_64
+D:kio-dev libkleo-dev qgpgme-dev
+
+C:Q1JVPH+JydgtY6r5htHObaNJ8bvVQ=
+P:qgpgme
+V:2.0.0-r1
+A:x86_64
+D:so:libgpgmepp.so.7
+p:so:libqgpgmeqt6.so.15=15.7.0
+
+C:Q1LhJW8S/Un7dfH6Me/ISJagUskxc=
+P:qgpgme-dev
+V:2.0.0-r1
+A:x86_64
+D:qgpgme=2.0.0-r1
+
+[installed]
+C:Q1/Zj4calQWBryfo0eZHmQfxXgngw=
+P:gpgmepp
+V:1.24.2-r3
+A:x86_64
+p:so:libgpgmepp.so.6=6.21.2
+
+C:Q1O3txVZLtKmg7pT2O1HPngftUcHQ=
+P:qgpgme6
+V:1.24.2-r3
+A:x86_64
+p:so:libqgpgmeqt6.so.15=15.6.2
+
+C:Q1LtsI3DNyfe29Psd+dBzfhmMUUKg=
+P:gpgme-dev
+V:1.24.2-r3
+A:x86_64
+D:qgpgme6=1.24.2-r3
+
+C:Q17lXV8KxFeEvMuugXU6+DR7hD/vk=
+P:kwallet
+V:6.19.0-r0
+A:x86_64
+D:so:libgpgmepp.so.6
+
+C:Q1qJkwCGJoFbDocKAlCtnwmJ58l3A=
+P:kwallet-dev
+V:6.19.0-r0
+A:x86_64
+D:kwallet=6.19.0-r0
+
+C:Q1r8/95IUZM5sinON3iwbDy0hS6A4=
+P:kio-dev
+V:6.19.1-r0
+A:x86_64
+D:kwallet-dev
+
+C:Q1x2jfjdaSfdjB7KQsp4rBHvQ4/1k=
+P:libkleo
+V:25.08.3-r0
+A:x86_64
+D:so:libqgpgmeqt6.so.15
+
+C:Q1sweW5ldvmeRI8gSIdT//xKzxefA=
+P:libkleo-dev
+V:25.08.3-r0
+A:x86_64
+D:libkleo=25.08.3-r0
+
+[request]
+messagelib-dev>25.08.3-r1
+
+[answer apk-tools 3.0.10-r1]
+remove gpgme-dev 1.24.2-r3
+upgrade kwallet 6.19.0-r0 6.26.0-r0
+upgrade kwallet-dev 6.19.0-r0 6.26.0-r0
+remove qgpgme6 1.24.2-r3
+upgrade gpgmepp 1.24.2-r3 2.0.0-r0
+install qgpgme 2.0.0-r1
+install qgpgme-dev 2.0.0-r1
+install messagelib-dev 26.04.2-r0

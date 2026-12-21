@@ -68,6 +68,24 @@ and in what way.
   pairs whose request also upgrades the first name, and 2,000 sets of
   eight names; over postmarketOS v26.06 with Alpine v3.24, every name
   alone; and over 1,000,000 generated repositories and requests.
+- The changes a resolution makes to an installed set come in apk's order
+  in more cases. Of the removals left for last, the packages one frees
+  follow it in the order it states them, depth first, as any removal's
+  do, where they came the one the installed database lists last first;
+  and those waiting on one go by the name they need it through, its own
+  name first and then those it provides in the order it states them,
+  before the order of apk's table of names. A package the resolution
+  displaces, held back for the walk that places its successor, no longer
+  follows a removal that frees it before that walk. A package replaced no
+  longer holds up a removal its `install_if` condition names. Where a
+  package's dependencies name another twice by its own name, the last
+  says where it is needed. Over Alpine v3.24, of 2,000 layered pairs whose
+  root is installed from v3.23 and whose request also upgrades the first
+  name, 3 come in apk's order that came in another, and 1,998 now agree
+  with apk-tools 3.0.10. No other answer measured changes: over Alpine
+  v3.24 and v3.23, every name alone; over Alpine v3.24, 2,000 layered
+  pairs and 2,000 whose root is installed from v3.23; and over 15,000
+  generated repositories and requests.
 
 ### Fixed
 

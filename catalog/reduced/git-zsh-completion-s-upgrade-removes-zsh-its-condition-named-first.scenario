@@ -1,0 +1,35 @@
+[statement]
+Reduced from a layered request over Alpine v3.24 (`main` and
+`community`, 2026-11-11): `git-zsh-completion`'s closure from v3.23
+installed and asked at a later version. Nothing installed is in the
+world. The installed `git-zsh-completion` is installed for its condition
+on `zsh`, which holds up nothing once it is replaced: apk removes `zsh`
+first
+(`installed/a-package-a-replaced-package-s-condition-names-is-removed-first`).
+
+[repository]
+C:Q1W4U9kzy0tv7WQzk2LkWHtyA1n6Y=
+P:git-zsh-completion
+V:5.9-r7
+A:x86_64
+
+[repository]
+
+[installed]
+C:Q1MNixS3Mb0fVmq/AlbjSSi0W8hR0=
+P:zsh
+V:5.9-r6
+A:x86_64
+
+C:Q1IQfdKHjqIG66SRARyVis9YgQhaI=
+P:git-zsh-completion
+V:5.9-r6
+A:x86_64
+i:zsh=5.9-r6
+
+[request]
+git-zsh-completion>5.9-r6
+
+[answer apk-tools 3.0.10-r1]
+remove zsh 5.9-r6
+upgrade git-zsh-completion 5.9-r6 5.9-r7

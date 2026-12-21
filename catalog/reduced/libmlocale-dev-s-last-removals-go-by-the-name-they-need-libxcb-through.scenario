@@ -1,0 +1,54 @@
+[statement]
+Reduced from a layered request over Alpine v3.24 (`main` and
+`community`, 2026-11-11): `libmlocale-dev`'s closure from v3.23
+installed and asked at a later version. Nothing installed is in the
+world. `libxcb` provides `so:libxcb-randr.so.0`, then `so:libxcb.so.1`;
+`mesa-egl` needs the first and `xcb-util-renderutil` the second, and apk
+removes `mesa-egl` first, though the table of names puts
+`xcb-util-renderutil` first
+(`installed/the-last-removals-go-by-the-name-they-need-a-package-through`).
+
+[repository]
+
+[repository]
+C:Q1EWldoUfUNv/8Syjepros3QsfN+Y=
+P:libmlocale-dev
+V:0.8.3-r0
+A:x86_64
+
+[installed]
+C:Q1YbBviD6PjS2O42Dk2sBKwDf8yhM=
+P:libxcb
+V:1.17.0-r1
+A:x86_64
+p:so:libxcb-randr.so.0=0.1.0 so:libxcb.so.1=1.1.0
+
+C:Q1mXegbVIHjulcSqKwo2a7wcP44sk=
+P:mesa-egl
+V:25.2.7-r1
+A:x86_64
+D:so:libxcb-randr.so.0
+p:so:libEGL.so.1=1.0.0
+
+C:Q1jMHYmSiN4oAYWGz8UvCXIfxqCpo=
+P:xcb-util-renderutil
+V:0.3.10-r0
+A:x86_64
+D:so:libxcb.so.1
+p:so:libxcb-render-util.so.0=0.0.0
+
+C:Q1hurKcWr6d1b2PJnkCmdbbUQcE7I=
+P:qt5-qtbase-x11
+V:5.15.10_git20230714-r4
+A:x86_64
+D:so:libEGL.so.1 so:libxcb-render-util.so.0
+
+[request]
+libmlocale-dev>0.7.4-r10
+
+[answer apk-tools 3.0.10-r1]
+remove qt5-qtbase-x11 5.15.10_git20230714-r4
+install libmlocale-dev 0.8.3-r0
+remove mesa-egl 25.2.7-r1
+remove xcb-util-renderutil 0.3.10-r0
+remove libxcb 1.17.0-r1

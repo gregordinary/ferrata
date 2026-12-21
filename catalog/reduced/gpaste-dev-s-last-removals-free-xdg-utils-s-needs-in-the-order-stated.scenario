@@ -1,0 +1,65 @@
+[statement]
+Reduced from a layered request over Alpine v3.24 (`main` and
+`community`, 2026-11-11): `gpaste-dev`'s closure from v3.23 installed,
+and it asked at a later version. Nothing installed is in the world.
+`qt6-qtbase-x11` provides `so:libQt6OpenGL.so.6` at a version, so it and
+`xdg-utils`, which it needs, are left for last; `xdg-utils` needs
+`file`, `xprop` and `xset`, which the database lists in that order. The
+walk of the last removals begins from `file`, and apk removes
+`qt6-qtbase-x11`, `xdg-utils`, `xprop`, `xset`, then `file`
+(`installed/the-last-removals-a-removal-frees-go-in-the-order-stated`).
+
+[repository]
+
+[repository]
+C:Q1PYfBxOtwH4iYmwlDMrqznW9+Mwc=
+P:gpaste-dev
+V:45.3-r1
+A:x86_64
+
+[installed]
+C:Q1AAYoay8ko5dt7nrTdGrB1adtO+M=
+P:file
+V:5.46-r2
+A:x86_64
+
+C:Q1WKfm+kKhhhM+YdpNwtbafp8HGPA=
+P:xprop
+V:1.2.8-r0
+A:x86_64
+
+C:Q1B90N7oWP0IM/lkIhgyHjNXkF9ko=
+P:xset
+V:1.2.5-r1
+A:x86_64
+
+C:Q1vgZRsQB9Fh6P0qBvUdXDVHWTDpk=
+P:xdg-utils
+V:1.2.1-r1
+A:x86_64
+D:file xprop xset
+
+C:Q1tvh1QnWYOidLwOyTU8zVjrr4DFc=
+P:qt6-qtbase-x11
+V:6.10.3-r0
+A:x86_64
+D:xdg-utils
+p:so:libQt6OpenGL.so.6=6.10.3
+
+C:Q1fCs0iig72teYccZRgizwk2i9yXQ=
+P:qt6-qtbase
+V:6.10.3-r0
+A:x86_64
+D:so:libQt6OpenGL.so.6
+
+[request]
+gpaste-dev>45.3-r0
+
+[answer apk-tools 3.0.10-r1]
+remove qt6-qtbase 6.10.3-r0
+install gpaste-dev 45.3-r1
+remove qt6-qtbase-x11 6.10.3-r0
+remove xdg-utils 1.2.1-r1
+remove xprop 1.2.8-r0
+remove xset 1.2.5-r1
+remove file 5.46-r2

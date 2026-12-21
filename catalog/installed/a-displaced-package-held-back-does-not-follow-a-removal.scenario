@@ -1,0 +1,49 @@
+[statement]
+A package the request's packages displace, held back for the walk
+placing its successor because a package kept needs the name it loses,
+does not follow a removal that frees it: `q` takes `so:x` from `q6`,
+which `lib`, kept, needs; `dev`, removed first, needs `q6` by name. apk
+removes `dev`, upgrades `a`, then removes `q6` just before the walk that
+places `q`.
+
+[repository]
+P:q
+V:2
+p:so:x=2
+
+P:a
+V:2
+
+P:z
+V:1
+D:a>1 q
+
+[installed]
+P:q6
+V:1
+p:so:x=1
+
+P:dev
+V:1
+D:q6
+
+P:lib
+V:1
+D:so:x
+
+P:a
+V:1
+
+[world]
+lib
+a
+
+[request]
+z
+
+[answer apk-tools 3.0.10-r1]
+remove dev 1
+upgrade a 1 2
+remove q6 1
+install q 2
+install z 1

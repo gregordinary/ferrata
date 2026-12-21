@@ -1,0 +1,24 @@
+[statement]
+A package replaced holds up no removal its condition names: `g` 1 is
+installed for its condition on `zsh` 1, and `g` 2 has none. apk removes
+`zsh` before it upgrades `g`, where `g` depending on `zsh` would hold it
+up.
+
+[repository]
+P:g
+V:2
+
+[installed]
+P:zsh
+V:1
+
+P:g
+V:1
+i:zsh=1
+
+[request]
+g>1
+
+[answer apk-tools 3.0.10-r1]
+remove zsh 1
+upgrade g 1 2

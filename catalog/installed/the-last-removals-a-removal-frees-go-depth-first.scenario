@@ -1,0 +1,48 @@
+[statement]
+Of the removals left for last, the packages one frees follow it depth
+first, as any removal's do: `x` needs `r`, first in the database, `a`
+and `b`, and `a` needs `c`. apk removes `x`, `a`, `c`, `b`, then `r`.
+
+[repository]
+P:n
+V:2
+
+[installed]
+P:r
+V:1
+
+P:a
+V:1
+D:c
+
+P:b
+V:1
+
+P:c
+V:1
+
+P:x
+V:1
+D:r a b
+
+P:y
+V:1
+D:x
+p:so:y=1
+
+P:z
+V:1
+D:so:y
+
+[request]
+n
+
+[answer apk-tools 3.0.10-r1]
+remove z 1
+install n 2
+remove y 1
+remove x 1
+remove a 1
+remove c 1
+remove b 1
+remove r 1

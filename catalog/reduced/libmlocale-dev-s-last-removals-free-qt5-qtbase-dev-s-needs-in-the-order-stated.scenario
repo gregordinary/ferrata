@@ -1,0 +1,58 @@
+[statement]
+Reduced from a layered request over Alpine v3.24 (`main` and
+`community`, 2026-11-11): `libmlocale-dev`'s closure from v3.23
+installed and asked at a later version. Nothing installed is in the
+world. `qt5-qtbase-dev`, which `libmlocale-dev` needed through
+`pc:Qt5Gui`, needs `qt5-qtbase-sqlite`, `perl` and `so:libQt5Core.so.5`,
+which `qt5-qtbase` provides at a version; the walk of the last removals
+begins from `qt5-qtbase`, and apk removes `qt5-qtbase-dev`,
+`qt5-qtbase-sqlite`, `perl`, then `qt5-qtbase`
+(`installed/the-last-removals-a-removal-frees-go-in-the-order-stated`).
+
+[repository]
+
+[repository]
+C:Q1EWldoUfUNv/8Syjepros3QsfN+Y=
+P:libmlocale-dev
+V:0.8.3-r0
+A:x86_64
+
+[installed]
+C:Q12ge9L3MmMKKcCvkCMQRVzVJIQ2c=
+P:qt5-qtbase
+V:5.15.10_git20230714-r4
+A:x86_64
+p:so:libQt5Core.so.5=5.15.10
+
+C:Q1VaaxIGyIzt5IQdXmKXgfk/OaN14=
+P:qt5-qtbase-sqlite
+V:5.15.10_git20230714-r4
+A:x86_64
+
+C:Q1JZfA+43RfzNI2QktjCHmJtvt1VQ=
+P:perl
+V:5.42.2-r0
+A:x86_64
+
+C:Q1cIqWNfD6iimdIlZV6VxoYz3SFs0=
+P:qt5-qtbase-dev
+V:5.15.10_git20230714-r4
+A:x86_64
+D:qt5-qtbase-sqlite perl so:libQt5Core.so.5
+p:pc:Qt5Gui=5.15.10
+
+C:Q1Z7Dhuks/s4M9iDxRrvNegFjEq+M=
+P:libmlocale-dev
+V:0.7.4-r10
+A:x86_64
+D:pc:Qt5Gui
+
+[request]
+libmlocale-dev>0.7.4-r10
+
+[answer apk-tools 3.0.10-r1]
+upgrade libmlocale-dev 0.7.4-r10 0.8.3-r0
+remove qt5-qtbase-dev 5.15.10_git20230714-r4
+remove qt5-qtbase-sqlite 5.15.10_git20230714-r4
+remove perl 5.42.2-r0
+remove qt5-qtbase 5.15.10_git20230714-r4

@@ -1,0 +1,44 @@
+[statement]
+Of the removals left for last waiting on one, those needing it through a
+name it provides go in the order it states those names: `l` provides
+`so:q`, then `so:p`; `a` needs `so:p`, `b` needs `so:q`. apk removes
+`b`, then `a`, then `l`, though the table of names and the database put
+`a` first.
+
+[repository]
+P:n
+V:2
+
+[installed]
+P:l
+V:1
+p:so:q=1 so:p=1
+
+P:a
+V:1
+D:so:p
+p:pc:a=1
+
+P:b
+V:1
+D:so:q
+p:pc:b=1
+
+P:a2
+V:1
+D:pc:a
+
+P:b2
+V:1
+D:pc:b
+
+[request]
+n
+
+[answer apk-tools 3.0.10-r1]
+remove a2 1
+remove b2 1
+install n 2
+remove b 1
+remove a 1
+remove l 1

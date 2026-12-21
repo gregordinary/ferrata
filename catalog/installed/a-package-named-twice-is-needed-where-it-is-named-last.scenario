@@ -1,0 +1,32 @@
+[statement]
+Where a package's dependencies name another twice by its own name, the
+second says where it is needed: `x` needs `a`, `b`, `c`, then `b` again,
+and apk removes `x`, then `a`, `c`, `b`.
+
+[repository]
+P:n
+V:2
+
+[installed]
+P:a
+V:1
+
+P:b
+V:1
+
+P:c
+V:1
+
+P:x
+V:1
+D:a b c b
+
+[request]
+n
+
+[answer apk-tools 3.0.10-r1]
+remove x 1
+remove a 1
+remove c 1
+remove b 1
+install n 2
