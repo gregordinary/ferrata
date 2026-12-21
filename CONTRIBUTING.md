@@ -31,8 +31,12 @@ source is not read while ferrata's code is written. Please follow the same
 rule in any contribution. A situation apk-tools' own tests cover is a fine
 thing to measure; their files are not copied.
 
-A difference between ferrata and apk on any input is a defect, unless the
-documentation states it.
+A difference between ferrata and apk on any input is a defect. The `resolve`
+module's documentation lists each shape measured that ferrata does not yet
+follow, with the catalog scenario that holds apk's answer. Differences the
+differential fuzzer finds in generated cases are counted in each changelog
+entry that changes what ferrata resolves, until their shapes are reduced and
+followed or listed.
 
 The rules are recorded in `catalog/`, one scenario to a file: the rule in
 prose, the repositories, the request, and apk's answer.
@@ -232,9 +236,12 @@ FERRATA_APK_STATIC=work/apk.static \
     cargo run --release -p ferrata-scenario -- fuzz --count 10000 --reduce found
 ```
 
-A disagreement found this way is a rule ferrata lacks. It goes into the
-catalog as a scenario stating what apk does, and into the `resolve`
-module's known differences until ferrata follows it.
+A disagreement found this way is a rule ferrata lacks. A change to what
+ferrata resolves counts them over 15,000 cases, seeds 0 to 9,999 and 20,000
+to 24,999, in its changelog entry, and the answers it changes over 1,000,000,
+seeds 0 to 999,999. A disagreement taken up is reduced to a scenario stating
+what apk does, which goes into the catalog, and into the `resolve` module's
+known differences until ferrata follows it.
 
 ## Code conventions
 

@@ -701,12 +701,14 @@
 //!
 //! # Where ferrata answers otherwise
 //!
-//! A difference from apk on any input is a defect unless it is listed here.
-//! These are the shapes measured where apk answers otherwise than ferrata
-//! does, each with the catalog scenario that holds apk's answer. Each item
-//! states what apk does and ferrata does not, unless it says otherwise.
-//! Most are observed rather than understood: the scenario shows what apk
-//! does, and the rule behind it is not yet known.
+//! A difference from apk on any input is a defect. These are the shapes
+//! measured where apk answers otherwise than ferrata does, each with the
+//! catalog scenario that holds apk's answer. The generated cases the
+//! differential fuzzer finds answered otherwise, not yet reduced to such
+//! shapes, are counted in the changelog. Each item states what apk does
+//! and ferrata does not, unless it says otherwise. Most are observed rather
+//! than understood: the scenario shows what apk does, and the rule behind
+//! it is not yet known.
 //!
 //! - **Passing over a candidate with a fault of its own.** apk passes over
 //!   a candidate for a name packages only provide whose dependency nothing

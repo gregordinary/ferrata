@@ -10,7 +10,11 @@ A change to what any request resolves to is a minor version of its own,
 recorded even when no signature of the public API changes, since what
 ferrata resolves is part of its contract. Its entry states how the answers
 over each Alpine release measured change: how many names resolve otherwise,
-and in what way.
+and in what way. Its generated repositories and requests are the cases the
+`scenario` tool's differential fuzzer makes: of 15,000, seeds 0 to 9,999
+and 20,000 to 24,999, how many apk-tools answers otherwise; of 1,000,000,
+seeds 0 to 999,999, how many answers the change moves, and how many of
+those to apk's answer or away from it.
 
 ## [Unreleased]
 
@@ -117,7 +121,7 @@ and in what way.
   answer changes, to apk's: a pair asking for `dracut-tests` over a root
   from v3.24. Of 15,000 generated repositories
   and requests, 228 are answered otherwise than apk-tools 3.0.13 answers
-  them, as before; of 1,000,000 more, 11 answers change, 8 of them to
+  them, as before; of 1,000,000, 11 answers change, 8 of them to
   apk's and none away from it.
 - The walk from the request through the preliminary choices no longer
   goes on from a package whose `install_if` condition the choices complete
@@ -135,7 +139,7 @@ and in what way.
   holding `qqc2-desktop-style`. Over postmarketOS v26.06 and Alpine
   v3.24, every name alone, no answer changes. Of 15,000 generated
   repositories and requests, 228 are answered otherwise than apk-tools
-  3.0.13 answers them, as before; of 1,000,000 more, 25 answers change,
+  3.0.13 answers them, as before; of 1,000,000, 25 answers change,
   23 of them to apk's and none away from it.
 - The walk for the preliminary choices takes the packages whose
   `install_if` condition names a name in the order apk-tools 3.0.13's
@@ -153,7 +157,7 @@ and in what way.
   `postmarketos-base-ui-plasma`, which the `resolve` module's
   documentation lists. Of 15,000 generated repositories and requests,
   228 are answered otherwise than apk-tools 3.0.13 answers them, as
-  before; of 1,000,000 more, 24 answers change, 8 of them to apk's and 4
+  before; of 1,000,000, 24 answers change, 8 of them to apk's and 4
   away from it.
 - A preliminary choice that the walk from the request through the choices
   reaches only through a name itself no longer overrides that name's
@@ -171,7 +175,7 @@ and in what way.
   answer changes. Over postmarketOS v26.06 and Alpine v3.24, every name
   alone, no answer changes. Of 15,000 generated repositories and requests,
   223 are answered otherwise than apk-tools 3.0.13 answers them, where 228
-  were; of 1,000,000 more, 759 answers change, 703 of them to apk's and 46
+  were; of 1,000,000, 759 answers change, 703 of them to apk's and 46
   away from it. A choice a conflict reached through its condition forbids
   is kept, as apk keeps it, which the `resolve` module's documentation
   listed as a difference. Where the name's best candidate cannot stand
@@ -193,7 +197,7 @@ and in what way.
   apk answers it. Over postmarketOS v26.06 and Alpine v3.24, every name
   alone, no answer changes. Of 15,000 generated repositories and requests,
   223 are answered otherwise than apk-tools 3.0.13 answers them, as
-  before; of 1,000,000 more, 27 answers change, 14 of them to apk's and 12
+  before; of 1,000,000, 27 answers change, 14 of them to apk's and 12
   away from it.
 - A name the request or the world names takes its preliminary choice only
   where apk would choose it, so one provided only at no version without a
